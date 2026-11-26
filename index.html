@@ -1,0 +1,2531 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Starfire Odyssey 地圖編輯器 V3.2</title>
+<style>
+  :root {
+    --bg-dark: #11141c;
+    --bg-panel: #1b202e;
+    --bg-panel-2: #242a3d;
+    --border: #323b54;
+    --text: #eef2ff;
+    --muted: #9aa5c4;
+    --accent: #4cc9f0;
+    --danger: #ef476f;
+    --success: #06d6a0;
+    --warn: #ffd166;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    margin: 0;
+    background: var(--bg-dark);
+    color: var(--text);
+    font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #recoveryBanner {
+    display: none;
+    background: #2b2310;
+    border-bottom: 1px solid var(--warn);
+    color: #ffe8a3;
+    padding: 5px 12px;
+    font-size: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #recoveryBanner.show { display: flex; }
+
+  .topbar {
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .brand { font-weight: 800; font-size: 14px; color: var(--accent); white-space: nowrap; }
+  .badge { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #2a334a; color: var(--warn); font-weight: 700; white-space: nowrap; }
+  .sep { width: 1px; height: 20px; background: var(--border); flex-shrink: 0; }
+  button, select, input {
+    background: var(--bg-panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    outline: none;
+    white-space: nowrap;
+  }
+  input[type="text"], input[type="number"], textarea { user-select: text; cursor: text; }
+  button:hover { border-color: var(--accent); }
+  button.active { background: #1c4e66; border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary { background: #1f6feb; border-color: #388bfd; font-weight: 600; }
+  button.success { background: #0d7a5f; border-color: var(--success); font-weight: 600; }
+  button.danger { background: #6b1d2f; border-color: var(--danger); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .subbar {
+    background: #161a26;
+    border-bottom: 1px solid var(--border);
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .control-group { display: flex; align-items: center; gap: 4px; }
+  .control-group label { color: var(--muted); font-size: 11.5px; }
+
+  .drawer {
+    display: none;
+    background: #191f2e;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 12px;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    font-size: 12px;
+  }
+  .drawer.open { display: flex; }
+
+  /* 長地圖縮圖導覽條 */
+  .minimap-bar {
+    background: #0d1018;
+    border-bottom: 1px solid var(--border);
+    padding: 4px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 54px;
+  }
+  .minimap-label {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.3;
+    min-width: 78px;
+  }
+  .minimap-wrap {
+    flex: 1;
+    height: 44px;
+    position: relative;
+    border: 1px solid #2c354d;
+    border-radius: 4px;
+    overflow: hidden;
+    cursor: pointer;
+    background: #090c12;
+  }
+  canvas#minimapCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .workspace { flex: 1; display: flex; overflow: hidden; position: relative; }
+  .canvas-viewport { flex: 1; overflow: auto; position: relative; background: #0b0e14; }
+  canvas#mapCanvas { display: block; cursor: crosshair; }
+  canvas#mapCanvas.panning { cursor: grab; }
+  canvas#mapCanvas.panning:active { cursor: grabbing; }
+  canvas#mapCanvas.pointer { cursor: pointer; }
+  canvas#mapCanvas.move { cursor: move; }
+
+  /* 進化版右側屬性編輯面板 */
+  .inspector {
+    width: 295px;
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border);
+    padding: 12px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    font-size: 12.5px;
+  }
+  .inspector.open { display: flex; }
+  .inspector h3 { margin: 0; font-size: 14px; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+  .insp-card {
+    background: #141925;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .insp-card-title { font-size: 11.5px; font-weight: 700; color: var(--warn); }
+  .field-row { display: flex; flex-direction: column; gap: 3px; }
+  .field-row label { color: var(--muted); font-size: 11px; display: flex; justify-content: space-between; }
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hint-box { font-size: 11px; color: var(--muted); line-height: 1.45; background: #131722; padding: 7px 9px; border-radius: 5px; border: 1px dashed #2e3750; }
+
+  .palette-area { background: var(--bg-panel); border-top: 1px solid var(--border); display: flex; flex-direction: column; }
+  .palette-tabs { display: flex; align-items: center; padding: 4px 10px 0 10px; gap: 5px; border-bottom: 1px solid var(--border); }
+  .tab-btn { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: none; padding: 5px 10px; background: #161a26; color: var(--muted); }
+  .tab-btn.active { background: var(--bg-panel-2); color: var(--accent); border-color: var(--border); }
+  .palette-items { padding: 7px 10px; display: flex; gap: 6px; overflow-x: auto; align-items: center; }
+  .tile-btn { display: flex; align-items: center; gap: 6px; padding: 4px 8px; min-width: max-content; background: var(--bg-panel-2); border: 1px solid var(--border); border-radius: 6px; }
+  .tile-btn.selected { border-color: var(--accent); background: #1d4459; box-shadow: 0 0 0 1px var(--accent); }
+  .swatch { width: 22px; height: 22px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; border: 1px solid rgba(255,255,255,0.25); }
+  .tile-meta { display: flex; flex-direction: column; text-align: left; }
+  .tile-name { font-size: 12px; font-weight: 600; }
+  .tile-code { font-size: 10px; color: var(--muted); font-family: monospace; }
+
+  .statusbar {
+    background: #0f1219;
+    border-top: 1px solid var(--border);
+    padding: 4px 10px;
+    font-size: 11.5px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .status-ok { background: rgba(6, 214, 160, 0.15); color: var(--success); border: 1px solid rgba(6, 214, 160, 0.4); }
+  .status-warn { background: rgba(255, 209, 102, 0.15); color: var(--warn); border: 1px solid rgba(255, 209, 102, 0.4); }
+
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.75);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    width: 100%;
+    max-width: 840px;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 18px 48px rgba(0,0,0,0.65);
+  }
+  .modal-header { padding: 11px 15px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 14.5px; }
+  .modal-body { padding: 13px 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+  .modal-footer { padding: 9px 15px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+  textarea.code-box {
+    width: 100%;
+    height: 195px;
+    background: #0c0f16;
+    color: #d8e2ff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 9px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    resize: vertical;
+  }
+  .report-box { background: #121622; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .report-box.error { border-color: var(--danger); background: #26131a; color: #ffb3c1; }
+  .report-box.ok { border-color: var(--success); }
+  canvas#previewMiniCanvas { width: 100%; height: 95px; background: #0b0e14; border: 1px solid var(--border); border-radius: 4px; }
+  .issue-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+  .issue-list li { cursor: pointer; line-height: 1.4; }
+  .issue-list li:hover { color: var(--accent); text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<div id="recoveryBanner">
+  <div><strong>偵測到上次未關閉的自動暫存進度</strong>（<span id="recoveryMeta"></span>），是否要立即恢復？</div>
+  <div style="display:flex; gap:6px;">
+    <button class="success" id="btnRestoreBackup">恢復上次工作</button>
+    <button id="btnDismissBackup">忽略</button>
+  </div>
+</div>
+
+<!-- 頂部單排主工具列 -->
+<div class="topbar">
+  <span class="brand">STARFIRE ODYSSEY 編輯器</span>
+  <span class="badge">V3.2</span>
+  <div class="sep"></div>
+
+  <div class="control-group">
+    <label>欄數:</label>
+    <button data-resize="72">72</button>
+    <button data-resize="135">135</button>
+    <button data-resize="245">245</button>
+    <button data-resize="255">255</button>
+    <button data-resize="265">265</button>
+    <button data-resize="300">300</button>
+    <input type="number" id="inputCols" min="20" max="600" value="245" style="width:56px;" />
+    <button id="btnApplyCols">套用</button>
+  </div>
+
+  <div class="sep"></div>
+  <button id="btnToggleMeta">⚙ 設定 (<span id="metaSummaryBadge">2-1 | oasis</span>)</button>
+  <button id="btnToggleTrace">🖼 底圖</button>
+  <div style="flex:1;"></div>
+
+  <button class="primary" id="btnOpenImport">📥 匯入 (JS / JSON)</button>
+  <button class="success" id="btnOpenExport">📤 匯出程式碼</button>
+</div>
+
+<!-- 折疊式關卡設定抽屜 -->
+<div class="drawer" id="metaDrawer">
+  <div class="control-group"><label>關卡 ID:</label><input type="text" id="metaId" value="2-1" style="width:72px;" /></div>
+  <div class="control-group"><label>名稱:</label><input type="text" id="metaName" value="黃沙綠洲" style="width:130px;" /></div>
+  <div class="control-group">
+    <label>世界規則:</label>
+    <select id="metaWorld">
+      <option value="2" selected>World 2 (沙漠/神殿/礦坑)</option>
+      <option value="1">World 1 (草原/地下/城堡)</option>
+    </select>
+  </div>
+  <div class="control-group">
+    <label>主題 (theme):</label>
+    <select id="metaTheme">
+      <option value="oasis">oasis (綠洲)</option>
+      <option value="quicksand">quicksand (流沙海)</option>
+      <option value="temple">temple (太陽神殿)</option>
+      <option value="dark_mine">dark_mine (幽暗礦坑)</option>
+      <option value="sandworm_boss">sandworm_boss (沙蟲巢穴)</option>
+      <option value="overworld">overworld (W1 草原)</option>
+      <option value="underground">underground (W1 地下)</option>
+      <option value="sky">sky (W1 天空)</option>
+      <option value="castle">castle (W1 城堡)</option>
+    </select>
+  </div>
+  <div class="control-group"><label>限時(秒):</label><input type="number" id="metaTimeLimit" min="60" max="999" value="400" style="width:68px;" /></div>
+  <div class="control-group"><label>中繼點欄:</label><input type="number" id="metaCheckpoint" min="0" max="600" value="122" style="width:68px;" /></div>
+  <div class="control-group"><label><input type="checkbox" id="metaBossStage" /> Boss 關卡</label></div>
+</div>
+
+<!-- 折疊式參考底圖抽屜 -->
+<div class="drawer" id="traceDrawer">
+  <div class="control-group"><label>載入圖片:</label><input type="file" id="traceFile" accept="image/*" /></div>
+  <div class="control-group"><label>透明度:</label><input type="range" id="traceOpacity" min="0" max="1" step="0.05" value="0.35" /></div>
+  <div class="control-group"><label>X偏移:</label><input type="number" id="traceOffsetX" value="0" step="10" style="width:66px;" /></div>
+  <div class="control-group"><label>Y偏移:</label><input type="number" id="traceOffsetY" value="0" step="10" style="width:66px;" /></div>
+  <div class="control-group"><label>縮放%:</label><input type="number" id="traceScale" value="100" min="10" max="500" step="5" style="width:66px;" /></div>
+  <button id="btnClearTrace" class="danger">清除</button>
+</div>
+
+<!-- 次級繪圖與選取工具列 -->
+<div class="subbar">
+  <div class="control-group">
+    <button class="tool-btn active" data-tool="brush" title="快捷鍵 B">🖌 畫筆</button>
+    <button class="tool-btn" data-tool="rect" title="快捷鍵 R">▭ 矩形填充</button>
+    <button class="tool-btn" data-tool="marquee" title="快捷鍵 M (框選區塊後 Ctrl+C 複製 / Ctrl+V 貼上)">⬚ 區塊框選</button>
+    <button class="tool-btn" data-tool="paste" id="btnToolPaste" disabled title="快捷鍵 Ctrl+V">📋 貼上區塊</button>
+    <button class="tool-btn" data-tool="eraser" title="快捷鍵 E">🧹 橡皮擦</button>
+    <button class="tool-btn" data-tool="eyedropper" title="快捷鍵 I 或 Alt+點擊">💉 吸管</button>
+    <button class="tool-btn" data-tool="select" title="快捷鍵 V (或直接雙擊任何敵人/平台)">👆 選取物件</button>
+  </div>
+  <div class="sep"></div>
+  <button id="btnCopyRegion" disabled title="快捷鍵 Ctrl+C">📄 複製選區</button>
+  <label style="font-size:11.5px; color:var(--muted); display:flex; align-items:center; gap:3px; cursor:pointer;">
+    <input type="checkbox" id="chkCopyEntities" checked /> 含實體
+  </label>
+  <div class="sep"></div>
+  <button id="btnUndo" disabled title="Ctrl+Z">↩ 復原</button>
+  <button id="btnRedo" disabled title="Ctrl+Y">↪ 重做</button>
+  <div class="sep"></div>
+  <div class="control-group">
+    <label>跳躍輔助:</label>
+    <select id="jumpGuideMode">
+      <option value="off">關閉</option>
+      <option value="big" selected>大隻 (2格高 / 約4.5格跳)</option>
+      <option value="small">小隻 (1格高 / 約3.5格跳)</option>
+    </select>
+  </div>
+  <div class="sep"></div>
+  <div class="control-group">
+    <label>縮放:</label>
+    <button id="btnZoomOut">－</button>
+    <span id="zoomLabel" style="min-width:38px; text-align:center;">85%</span>
+    <button id="btnZoomIn">＋</button>
+  </div>
+  <div style="flex:1;"></div>
+  <button id="btnAudit">🩺 一鍵體檢</button>
+  <button id="btnNewBlank" class="danger">清空重建</button>
+</div>
+
+<!-- 長地圖縮圖導覽條 (Minimap Navigator) -->
+<div class="minimap-bar">
+  <div class="minimap-label">
+    <strong style="color:var(--accent);">🗺 全圖導覽</strong><br/>
+    <span id="minimapRangeText">Col 0 ~ 40</span>
+  </div>
+  <div class="minimap-wrap" id="minimapWrap" title="點擊或拖曳縮圖可快速跳轉至指定區段">
+    <canvas id="minimapCanvas"></canvas>
+  </div>
+</div>
+
+<!-- 中央畫布 + 進化版右側物件屬性編輯面板 -->
+<div class="workspace">
+  <div class="canvas-viewport" id="viewport">
+    <canvas id="mapCanvas"></canvas>
+  </div>
+
+  <aside class="inspector" id="inspectorPanel">
+    <h3>
+      <span id="inspTitle">物件屬性編輯</span>
+      <button id="btnCloseInsp" style="padding:2px 6px;">✕</button>
+    </h3>
+    <div id="inspContent"></div>
+    <div style="display:flex; gap:6px; margin-top:auto;">
+      <button id="btnDuplicateEntity" class="primary" style="flex:1;">📑 複製此物件</button>
+      <button id="btnDeleteEntity" class="danger" style="flex:1;">🗑 刪除</button>
+    </div>
+  </aside>
+</div>
+
+<!-- 底部素材庫 -->
+<div class="palette-area">
+  <div class="palette-tabs">
+    <button class="tab-btn active" data-tab="terrain">🧱 地形與陷阱</button>
+    <button class="tab-btn" data-tab="gimmick">🚩 水管、機關與終點</button>
+    <button class="tab-btn" data-tab="entity">👾 敵人與移動平台</button>
+    <button class="tab-btn" data-tab="collectible">💎 蒐集物 (最多3顆)</button>
+    <span style="margin-left:auto; font-size:11px; color:var(--muted);">技巧：<b>雙擊</b>敵人或平台可直接編輯屬性｜<b>M</b> 框選 + <b>Ctrl+C / Ctrl+V</b> 複製貼上區塊</span>
+  </div>
+  <div class="palette-items" id="paletteContainer"></div>
+</div>
+
+<!-- 底部狀態列 -->
+<div class="statusbar">
+  <div id="cursorInfo">座標: Col 0, Row 0 (X: 0px, Y: 0px) | 尺寸: 15 × 245</div>
+  <div id="entityStats">敵人: 0 | 移動平台: 0 | 蒐集物: 0/3</div>
+  <div id="auditPill" class="status-pill status-ok">✔ 地圖體檢正常（點擊檢視）</div>
+</div>
+
+<!-- 匯入彈窗 -->
+<div class="modal-backdrop" id="importModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span>📥 安全匯入關卡資料（完整還原地形、地板、敵人與移動平台）</span>
+      <button id="btnCloseImport">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button id="btnUploadFile">📂 從本機選擇 .js / .json 檔案</button>
+        <input type="file" id="importFileInput" accept=".js,.json,.txt" style="display:none;" />
+        <span style="color:var(--muted); font-size:12px;">支援 <code>world_maps.js</code>、<code>maps_world1.js</code>、<code>LEVEL_DATA</code> 物件與專案 JSON。</span>
+      </div>
+
+      <textarea class="code-box" id="importTextarea" placeholder="在此貼上程式碼（或直接把 .js 檔案拖曳到網頁視窗中）..."></textarea>
+
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button class="primary" id="btnParsePreview">🔍 解析並預覽體檢</button>
+        <div id="w2StageSelectorWrap" style="display:none; align-items:center; gap:6px;">
+          <label style="color:var(--warn); font-weight:600;">偵測到多關卡檔案，選擇要載入的關卡：</label>
+          <select id="w2StageSelect"></select>
+        </div>
+      </div>
+
+      <div id="importReportArea" style="display:none;" class="report-box">
+        <div id="importReportSummary"></div>
+        <canvas id="previewMiniCanvas" width="780" height="95"></canvas>
+        <div id="importReportDetails" style="font-size:12px; color:var(--muted);"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button id="btnCancelImport">取消</button>
+      <button class="success" id="btnConfirmImport" disabled>✅ 確認載入至畫布</button>
+    </div>
+  </div>
+</div>
+
+<!-- 匯出彈窗 -->
+<div class="modal-backdrop" id="exportModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span>📤 無損匯出程式碼</span>
+      <button id="btnCloseExport">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <label>匯出格式：</label>
+        <select id="exportFormatSelect">
+          <option value="js_level_obj">JS 關卡完整物件（含 config, mapStrings, enemySpawns, platformSpawns）</option>
+          <option value="js_custom_vars">JS 獨立變數段落（customMapStrings + customEnemySpawns + customPlatformSpawns）</option>
+          <option value="js_map_only">純 mapStrings 字串陣列（對齊 maps_world1.js 格式）</option>
+          <option value="json_project">編輯器完整專案 JSON（含未知欄位無損備份）</option>
+        </select>
+        <button class="primary" id="btnCopyExport">📋 複製全部程式碼</button>
+        <button id="btnDownloadExport">💾 下載檔案</button>
+      </div>
+      <textarea class="code-box" id="exportTextarea" readonly style="height:310px;"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button id="btnDoneExport">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- 體檢報告彈窗 -->
+<div class="modal-backdrop" id="auditModal">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-header">
+      <span>🩺 地圖自動化體檢報告（點擊項目可立即定位畫面）</span>
+      <button id="btnCloseAudit">✕</button>
+    </div>
+    <div class="modal-body" id="auditModalBody"></div>
+    <div class="modal-footer">
+      <button class="primary" id="btnDoneAudit">關閉</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const ROWS = 15;
+  const TILE_PX = 40;
+  const RULER_LEFT = 36;
+  const RULER_TOP = 24;
+  const STORAGE_KEY = "starfire_odyssey_editor_v3_autosave";
+
+  const VALID_TILE_CHARS = new Set([
+    " ", "G", "S", "B", "=", "T", "D", "Q", "V", "K", "L", "W", "E",
+    "P", "p", "u", "H", "A", "R", "r", "O", "?", "M", "*", "I", "t", "|", "F", "C"
+  ]);
+
+  const TILE_CATALOG = {
+    terrain: [
+      { kind: "tile", char: "G", name: "基礎地面", color: "#c89b6e", fg: "#2b190e" },
+      { kind: "tile", char: "S", name: "砂岩/階梯", color: "#b08968", fg: "#fff" },
+      { kind: "tile", char: "B", name: "可碎磚塊", color: "#a33b20", fg: "#fff" },
+      { kind: "tile", char: "=", name: "單向平台", color: "#ddb892", fg: "#2b190e" },
+      { kind: "tile", char: "T", name: "木橋/棧道", color: "#8d5524", fg: "#fff" },
+      { kind: "tile", char: "D", name: "崩塌橋", color: "#d4a373", fg: "#222" },
+      { kind: "tile", char: "Q", name: "緩沉流沙", color: "#e6b87d", fg: "#3d260e" },
+      { kind: "tile", char: "V", name: "秘室入口流沙", color: "#9c661f", fg: "#fff" },
+      { kind: "tile", char: "K", name: "仙人掌刺柱", color: "#2d6a4f", fg: "#fff" },
+      { kind: "tile", char: "L", name: "致命岩漿", color: "#ff2a00", fg: "#fff" },
+      { kind: "tile", char: "W", name: "白雲方塊", color: "#f1f5f9", fg: "#1e293b" },
+      { kind: "tile", char: "E", name: "已敲空方塊", color: "#64748b", fg: "#fff" }
+    ],
+    gimmick: [
+      { kind: "tile", char: "P", name: "垂直水管", color: "#1b7f3a", fg: "#fff" },
+      { kind: "tile", char: "p", name: "進補給室水管", color: "#15803d", fg: "#bbf7d0" },
+      { kind: "tile", char: "u", name: "出補給室水管", color: "#0f766e", fg: "#99f6e4" },
+      { kind: "tile", char: "H", name: "秘密紅旗 / 橫管", color: "#e63946", fg: "#fff" },
+      { kind: "tile", char: "?", name: "金幣問號磚", color: "#f59e0b", fg: "#1e1b18" },
+      { kind: "tile", char: "M", name: "能力道具磚", color: "#ea580c", fg: "#fff" },
+      { kind: "tile", char: "*", name: "無敵星磚", color: "#eab308", fg: "#1e1b18" },
+      { kind: "tile", char: "I", name: "隱藏磚", color: "#475569", fg: "#cbd5e1" },
+      { kind: "tile", char: "t", name: "火把補給磚(2-4)", color: "#d97706", fg: "#fef3c7" },
+      { kind: "tile", char: "O", name: "空中金幣", color: "#ffd166", fg: "#5c4004" },
+      { kind: "tile", char: "R", name: "中繼存檔旗", color: "#f77f00", fg: "#fff" },
+      { kind: "tile", char: "|", name: "終點旗桿頂", color: "#2ecc71", fg: "#062e16" },
+      { kind: "tile", char: "F", name: "終點旗桿身", color: "#e2e8f0", fg: "#0f172a" },
+      { kind: "tile", char: "A", name: "斧頭機關(Boss)", color: "#94a3b8", fg: "#0f172a" },
+      { kind: "tile", char: "C", name: "終點城堡磚", color: "#7f5539", fg: "#fff" }
+    ],
+    entity: [
+      { kind: "enemy", enemyType: "goomba", name: "栗寶寶 (goomba)", color: "#8d5524", fg: "#fff" },
+      { kind: "enemy", enemyType: "koopa", name: "綠龜 (koopa)", color: "#2ec4b6", fg: "#042f2e" },
+      { kind: "enemy", enemyType: "parakoopa", name: "飛天紅龜 (parakoopa)", color: "#e63946", fg: "#fff" },
+      { kind: "platform", name: "水平移動平台 (3格寬)", color: "#e07a5f", fg: "#fff" }
+    ],
+    collectible: [
+      { kind: "collectible", slot: 1, name: "第 1 顆特殊蒐集物", color: "#38bdf8", fg: "#082f49" },
+      { kind: "collectible", slot: 2, name: "第 2 顆特殊蒐集物", color: "#818cf8", fg: "#1e1b4b" },
+      { kind: "collectible", slot: 3, name: "第 3 顆特殊蒐集物", color: "#f472b6", fg: "#500724" }
+    ]
+  };
+
+  let state = {
+    world: 2,
+    config: {
+      id: "2-1",
+      name: "黃沙綠洲",
+      totalCols: 245,
+      checkpointCol: 122,
+      isBossStage: false,
+      theme: "oasis",
+      timeLimit: 400
+    },
+    extraFields: {},
+    grid: [],
+    enemySpawns: [],
+    platformSpawns: [],
+    collectibles: []
+  };
+
+  let ui = {
+    tool: "brush",
+    activeTab: "terrain",
+    brushItem: TILE_CATALOG.terrain[0],
+    zoom: 0.85,
+    hoverCol: -1,
+    hoverRow: -1,
+    isDrawing: false,
+    rectStart: null,
+    // 區塊框選與複製貼上
+    selectionRect: null, // { c1, r1, c2, r2 }
+    clipboardRegion: null, // { width, height, tiles: string[][], enemies: [], platforms: [], collectibles: [] }
+    // 實體選取與精準控點拖曳
+    selectedEntity: null, // { kind: "enemy"|"platform"|"collectible", index: number }
+    hoveredEntity: null,  // { kind, index, handle?: "body"|"minX"|"maxX" }
+    dragMode: null,       // null | "body" | "minX" | "maxX"
+    dragOffsetCols: 0,
+    isPanning: false,
+    spacePressed: false,
+    panStart: { x: 0, y: 0, scrollLeft: 0, scrollTop: 0 },
+    isMinimapDragging: false,
+    auditIssues: [],
+    traceImg: null,
+    traceOpacity: 0.35,
+    traceOffsetX: 0,
+    traceOffsetY: 0,
+    traceScale: 100
+  };
+
+  const undoStack = [];
+  const redoStack = [];
+  const MAX_HISTORY = 40;
+
+  function cloneState(s) { return JSON.parse(JSON.stringify(s)); }
+  function pushHistory() {
+    undoStack.push(cloneState(state));
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack.length = 0;
+    updateHistoryButtons();
+  }
+  function undo() {
+    if (!undoStack.length) return;
+    redoStack.push(cloneState(state));
+    state = undoStack.pop();
+    ui.selectedEntity = null;
+    closeInspector();
+    syncMetaInputs();
+    updateHistoryButtons();
+    onMapChanged(false);
+  }
+  function redo() {
+    if (!redoStack.length) return;
+    undoStack.push(cloneState(state));
+    state = redoStack.pop();
+    ui.selectedEntity = null;
+    closeInspector();
+    syncMetaInputs();
+    updateHistoryButtons();
+    onMapChanged(false);
+  }
+  function updateHistoryButtons() {
+    document.getElementById("btnUndo").disabled = undoStack.length === 0;
+    document.getElementById("btnRedo").disabled = redoStack.length === 0;
+  }
+
+  function createBlankGrid(cols) {
+    return Array.from({ length: ROWS }, (_, r) => new Array(cols).fill(r >= 13 ? "G" : " "));
+  }
+
+  function initDefaultMap() {
+    state.world = 2;
+    state.config = { id: "2-1", name: "黃沙綠洲", totalCols: 245, checkpointCol: 122, isBossStage: false, theme: "oasis", timeLimit: 400 };
+    state.extraFields = {};
+    state.grid = createBlankGrid(245);
+    state.enemySpawns = [];
+    state.platformSpawns = [];
+    state.collectibles = [];
+    syncMetaInputs();
+    onMapChanged(false);
+  }
+
+  // =========================================================================
+  // 安全解析引擎（SafeJSLiteralParser + Isolated World2 Sandbox）
+  // =========================================================================
+  class SafeJSLiteralParser {
+    constructor(src) { this.src = src; this.pos = 0; this.len = src.length; }
+    skipWS() {
+      while (this.pos < this.len) {
+        const ch = this.src[this.pos];
+        if (ch === " " || ch === "\t" || ch === "\n" || ch === "\r") this.pos++;
+        else if (this.src[this.pos] === "/" && this.src[this.pos + 1] === "/") {
+          this.pos += 2; while (this.pos < this.len && this.src[this.pos] !== "\n") this.pos++;
+        } else if (this.src[this.pos] === "/" && this.src[this.pos + 1] === "*") {
+          this.pos += 2; while (this.pos < this.len && !(this.src[this.pos] === "*" && this.src[this.pos + 1] === "/")) this.pos++;
+          this.pos += 2;
+        } else break;
+      }
+    }
+    parseValue() {
+      this.skipWS();
+      if (this.pos >= this.len) throw new Error("預期資料值，但已到達結尾");
+      const ch = this.src[this.pos];
+      if (ch === "{") return this.parseObject();
+      if (ch === "[") return this.parseArray();
+      if (ch === '"' || ch === "'") return this.parseString();
+      if (ch === "-" || (ch >= "0" && ch <= "9")) return this.parseNumber();
+      if (this.src.startsWith("true", this.pos)) { this.pos += 4; return true; }
+      if (this.src.startsWith("false", this.pos)) { this.pos += 5; return false; }
+      if (this.src.startsWith("null", this.pos)) { this.pos += 4; return null; }
+      throw new Error(`位置 ${this.pos} 遇到不支援的語法字元 '${ch}'`);
+    }
+    parseString() {
+      const quote = this.src[this.pos++];
+      let out = "";
+      while (this.pos < this.len) {
+        const ch = this.src[this.pos++];
+        if (ch === quote) return out;
+        if (ch === "\\") {
+          const esc = this.src[this.pos++];
+          if (esc === "n") out += "\n"; else if (esc === "r") out += "\r"; else if (esc === "t") out += "\t"; else out += esc;
+        } else out += ch;
+      }
+      throw new Error("字串缺少結尾引號");
+    }
+    parseNumber() {
+      const start = this.pos;
+      if (this.src[this.pos] === "-") this.pos++;
+      while (this.pos < this.len && ((this.src[this.pos] >= "0" && this.src[this.pos] <= "9") || this.src[this.pos] === ".")) this.pos++;
+      const num = Number(this.src.slice(start, this.pos));
+      if (Number.isNaN(num)) throw new Error("無效的數字格式");
+      return num;
+    }
+    parseIdentifier() {
+      const start = this.pos;
+      while (this.pos < this.len && /[A-Za-z0-9_$]/.test(this.src[this.pos])) this.pos++;
+      if (start === this.pos) throw new Error(`位置 ${this.pos} 預期屬性名稱`);
+      return this.src.slice(start, this.pos);
+    }
+    parseArray() {
+      this.pos++;
+      const arr = [];
+      this.skipWS();
+      if (this.src[this.pos] === "]") { this.pos++; return arr; }
+      while (this.pos < this.len) {
+        arr.push(this.parseValue());
+        this.skipWS();
+        if (this.src[this.pos] === ",") { this.pos++; this.skipWS(); if (this.src[this.pos] === "]") { this.pos++; return arr; } }
+        else if (this.src[this.pos] === "]") { this.pos++; return arr; }
+        else throw new Error(`陣列位置 ${this.pos} 缺少逗號或 ']'`);
+      }
+      throw new Error("陣列缺少結尾 ']'");
+    }
+    parseObject() {
+      this.pos++;
+      const obj = {};
+      this.skipWS();
+      if (this.src[this.pos] === "}") { this.pos++; return obj; }
+      while (this.pos < this.len) {
+        this.skipWS();
+        const key = (this.src[this.pos] === '"' || this.src[this.pos] === "'") ? this.parseString() : this.parseIdentifier();
+        this.skipWS();
+        if (this.src[this.pos] !== ":") throw new Error(`物件鍵 '${key}' 後缺少冒號 ':'`);
+        this.pos++;
+        obj[key] = this.parseValue();
+        this.skipWS();
+        if (this.src[this.pos] === ",") { this.pos++; this.skipWS(); if (this.src[this.pos] === "}") { this.pos++; return obj; } }
+        else if (this.src[this.pos] === "}") { this.pos++; return obj; }
+        else throw new Error(`物件位置 ${this.pos} 缺少逗號或 '}'`);
+      }
+      throw new Error("物件缺少結尾 '}'");
+    }
+  }
+
+  function extractBalancedBlock(text, openIndex, openChar, closeChar) {
+    let depth = 0, inStr = null;
+    for (let i = openIndex; i < text.length; i++) {
+      const ch = text[i];
+      if (inStr) { if (ch === "\\") { i++; continue; } if (ch === inStr) inStr = null; continue; }
+      if (ch === '"' || ch === "'") { inStr = ch; continue; }
+      if (ch === openChar) depth++;
+      else if (ch === closeChar) { depth--; if (depth === 0) return text.slice(openIndex, i + 1); }
+    }
+    throw new Error(`括號 ${openChar}...${closeChar} 未閉合`);
+  }
+
+  function parseNamedJSAssignments(rawText) {
+    const found = {};
+    const regex = /\b(?:const|let|var)\s+([A-Za-z0-9_$]+)\s*=\s*([\[{])/g;
+    let match;
+    while ((match = regex.exec(rawText)) !== null) {
+      const varName = match[1];
+      const openChar = match[2];
+      const closeChar = openChar === "[" ? "]" : "}";
+      const openIdx = match.index + match[0].length - 1;
+      try {
+        const block = extractBalancedBlock(rawText, openIdx, openChar, closeChar);
+        found[varName] = new SafeJSLiteralParser(block).parseValue();
+      } catch (_) {}
+    }
+    return found;
+  }
+
+  function evaluateWorld2InIsolatedSandbox(rawText) {
+    const forbidden = /\b(fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|indexedDB|document|window|globalThis|self|eval|Function|importScripts|Worker|navigator|location|alert|confirm|prompt)\b/;
+    const badMatch = rawText.match(forbidden);
+    if (badMatch) throw new Error(`安全攔截：程式碼中包含禁止的環境呼叫 '${badMatch[1]}'`);
+
+    const sandboxRunner = new Function(
+      "window", "document", "globalThis", "self", "fetch", "XMLHttpRequest",
+      "localStorage", "sessionStorage", "alert", "confirm", "prompt", "TILE_SIZE",
+      `"use strict";
+      ${rawText}
+      const out = {};
+      if (typeof WORLD2_LEVEL_CONFIGS !== "undefined" && typeof buildWorld2Level === "function") {
+        for (let lvl = 1; lvl <= 5; lvl++) {
+          if (WORLD2_LEVEL_CONFIGS[lvl]) {
+            out["2-" + lvl + " (" + WORLD2_LEVEL_CONFIGS[lvl].name + ")"] = buildWorld2Level(lvl);
+          }
+        }
+      }
+      if (typeof buildWorld2SubSecretMap === "function") {
+        out["2-1 地下秘室 (15×135)"] = {
+          config: { id: "2-1-sub", name: "2-1 地下秘室", totalCols: 135, checkpointCol: 0, isBossStage: false, theme: "underground", timeLimit: 400 },
+          ...buildWorld2SubSecretMap()
+        };
+      }
+      if (typeof buildWorld2MinerSupplyRoom === "function") {
+        out["2-4 礦工補給室 (15×28)"] = {
+          config: { id: "2-4-room", name: "2-4 礦工補給室", totalCols: 28, checkpointCol: 0, isBossStage: false, theme: "dark_mine", timeLimit: 400 },
+          enemySpawns: [],
+          platformSpawns: [],
+          ...buildWorld2MinerSupplyRoom()
+        };
+      }
+      return out;`
+    );
+
+    const stages = sandboxRunner(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, TILE_PX);
+    if (!stages || Object.keys(stages).length === 0) throw new Error("無法從 world_maps.js 提取任何關卡資料");
+    return stages;
+  }
+
+  function normalizeAndValidatePayload(rawObj, sourceLabel) {
+    const warnings = [];
+    const unknownTiles = new Set();
+    const extraFields = {};
+    let mapStrings = null;
+    let config = { id: state.config.id, name: state.config.name, totalCols: 0, checkpointCol: 0, isBossStage: false, theme: state.config.theme, timeLimit: 400 };
+    let enemySpawns = [], platformSpawns = [], collectibles = [], detectedWorld = 2;
+
+    if (Array.isArray(rawObj)) {
+      mapStrings = rawObj;
+      detectedWorld = 1;
+      config.id = sourceLabel.replace(/^.*\(|\).*$/g, "") || "1-1";
+      config.name = sourceLabel || "World 1 靜態地圖";
+      config.theme = config.id.includes("2") ? "underground" : (config.id.includes("3") ? "sky" : (config.id.includes("4") ? "castle" : "overworld"));
+    } else if (rawObj && typeof rawObj === "object") {
+      if (!Array.isArray(rawObj.mapStrings)) throw new Error("物件中找不到有效的 mapStrings 陣列");
+      mapStrings = rawObj.mapStrings;
+      if (rawObj.config && typeof rawObj.config === "object") {
+        const knownCfgKeys = new Set(["id", "name", "totalCols", "checkpointCol", "isBossStage", "theme", "timeLimit"]);
+        config = { ...config, ...rawObj.config };
+        for (const [k, v] of Object.entries(rawObj.config)) if (!knownCfgKeys.has(k)) extraFields[`config.${k}`] = v;
+      } else {
+        if (rawObj.levelId) config.id = String(rawObj.levelId);
+        if (rawObj.levelName) config.name = String(rawObj.levelName);
+        if (rawObj.theme) config.theme = String(rawObj.theme);
+        if (typeof rawObj.timeLimit === "number") config.timeLimit = rawObj.timeLimit;
+      }
+      const knownTopKeys = new Set(["config", "mapStrings", "enemySpawns", "platformSpawns", "collectibles", "levelId", "levelName", "theme", "timeLimit", "extraFields"]);
+      for (const [k, v] of Object.entries(rawObj)) if (!knownTopKeys.has(k)) extraFields[k] = v;
+      if (rawObj.extraFields && typeof rawObj.extraFields === "object") Object.assign(extraFields, rawObj.extraFields);
+
+      if (Array.isArray(rawObj.enemySpawns)) {
+        enemySpawns = rawObj.enemySpawns.map(e => {
+          let t = String(e.type || "goomba");
+          if (t === "flykoopa") { warnings.push("已自動將舊名稱 'flykoopa' 轉為遊戲標準 'parakoopa'"); t = "parakoopa"; }
+          return { type: t, col: Number(e.col) || 0, row: Number(e.row) || 12 };
+        });
+      }
+      if (Array.isArray(rawObj.platformSpawns)) {
+        platformSpawns = rawObj.platformSpawns.map(p => ({
+          x: Number(p.x) || 0, y: Number(p.y) || 0, w: Number(p.w) || 120, h: Number(p.h) || 16,
+          minX: Number(p.minX ?? p.x ?? 0), maxX: Number(p.maxX ?? p.x ?? 0),
+          speed: Number(p.speed ?? 2), dx: Number(p.dx ?? 0)
+        }));
+      }
+      if (Array.isArray(rawObj.collectibles)) {
+        collectibles = rawObj.collectibles.map((c, idx) => ({ id: String(c.id || `${config.id}_${idx + 1}`), col: Number(c.col) || 0, row: Number(c.row) || 8 }));
+      }
+    } else throw new Error("無法識別的資料結構");
+
+    if (mapStrings.length !== ROWS) warnings.push(`原始列數為 ${mapStrings.length} 列，已自動調整為遊戲標準 ${ROWS} 列`);
+    let maxCols = Math.max(...mapStrings.map(s => String(s).length), 20);
+    config.totalCols = maxCols;
+
+    const grid = [];
+    for (let r = 0; r < ROWS; r++) {
+      const rawLine = r < mapStrings.length ? String(mapStrings[r]) : "";
+      if (rawLine.length !== maxCols && warnings.length < 6) warnings.push(`第 ${r} 列長度為 ${rawLine.length}，已自動補齊空白至 ${maxCols} 格`);
+      const padded = rawLine.padEnd(maxCols, " ").slice(0, maxCols);
+      const rowArr = [];
+      for (let c = 0; c < maxCols; c++) {
+        const ch = padded[c];
+        if (!VALID_TILE_CHARS.has(ch)) unknownTiles.add(ch);
+        rowArr.push(ch);
+      }
+      grid.push(rowArr);
+    }
+    if (unknownTiles.size > 0) warnings.push(`發現特殊字元：[${Array.from(unknownTiles).join(", ")}]（已原樣保留不刪除）`);
+    if (String(config.id).startsWith("1-") || String(config.id).startsWith("MAP_1")) detectedWorld = 1;
+
+    return { normalized: { world: detectedWorld, config, extraFields, grid, enemySpawns, platformSpawns, collectibles }, warnings, sourceLabel };
+  }
+
+  // =========================================================================
+  // 匯入與匯出
+  // =========================================================================
+  let pendingImport = null;
+  let extractedStageMap = null;
+
+  function renderImportPreview(result) {
+    pendingImport = result.normalized;
+    const reportArea = document.getElementById("importReportArea");
+    const summaryEl = document.getElementById("importReportSummary");
+    const detailsEl = document.getElementById("importReportDetails");
+    document.getElementById("btnConfirmImport").disabled = false;
+    reportArea.style.display = "flex";
+    reportArea.className = "report-box ok";
+
+    const cfg = pendingImport.config;
+    summaryEl.innerHTML = `
+      <strong style="color:var(--success);">✔ 解析成功（尚未寫入畫布，原畫布資料安全保留）</strong><br/>
+      來源：<b>${result.sourceLabel}</b> ｜ 關卡：<b>${cfg.id} ${cfg.name}</b> ｜ 尺寸：<b>${ROWS} × ${cfg.totalCols}</b><br/>
+      實體：敵人 <b>${pendingImport.enemySpawns.length}</b> 隻、移動平台 <b>${pendingImport.platformSpawns.length}</b> 座、蒐集物 <b>${pendingImport.collectibles.length}</b> 顆
+    `;
+    detailsEl.innerHTML = result.warnings.length > 0
+      ? `<span style="color:var(--warn);">⚠ 提示：</span><ul style="margin:4px 0 0 18px;">${result.warnings.map(w => `<li>${w}</li>`).join("")}</ul>`
+      : `<span style="color:var(--success);">✔ 15 列 × ${cfg.totalCols} 欄完整還原，所有地板、敵人與移動平台均已就緒。</span>`;
+
+    const mc = document.getElementById("previewMiniCanvas");
+    const mctx = mc.getContext("2d");
+    mctx.fillStyle = "#0b0e14";
+    mctx.fillRect(0, 0, mc.width, mc.height);
+    const cellW = mc.width / cfg.totalCols;
+    const cellH = mc.height / ROWS;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < cfg.totalCols; c++) {
+        const ch = pendingImport.grid[r][c];
+        if (ch === " ") continue;
+        mctx.fillStyle = getTileBaseColor(ch);
+        mctx.fillRect(c * cellW, r * cellH, Math.max(1.5, cellW), Math.max(1.5, cellH));
+      }
+    }
+    for (const en of pendingImport.enemySpawns) {
+      mctx.fillStyle = "#ff4d6d";
+      mctx.fillRect(en.col * cellW, en.row * cellH, Math.max(3, cellW), Math.max(3, cellH));
+    }
+    for (const pl of pendingImport.platformSpawns) {
+      mctx.fillStyle = "#4cc9f0";
+      mctx.fillRect((pl.x / TILE_PX) * cellW, (pl.y / TILE_PX) * cellH, Math.max(4, (pl.w / TILE_PX) * cellW), 3);
+    }
+  }
+
+  function showImportError(msg) {
+    pendingImport = null;
+    document.getElementById("btnConfirmImport").disabled = true;
+    const reportArea = document.getElementById("importReportArea");
+    reportArea.style.display = "flex";
+    reportArea.className = "report-box error";
+    document.getElementById("importReportSummary").innerHTML = `<strong>✖ 匯入解析失敗（已拒絕載入，原畫布完好無損）</strong>`;
+    document.getElementById("importReportDetails").textContent = msg;
+  }
+
+  document.getElementById("btnParsePreview").addEventListener("click", () => {
+    const raw = document.getElementById("importTextarea").value.trim();
+    const selWrap = document.getElementById("w2StageSelectorWrap");
+    const selEl = document.getElementById("w2StageSelect");
+    selWrap.style.display = "none";
+    extractedStageMap = null;
+    if (!raw) { showImportError("輸入框為空，請先貼上程式碼或選擇檔案。"); return; }
+
+    try {
+      if (raw.includes("WORLD2_LEVEL_CONFIGS") && raw.includes("buildWorld2Level")) {
+        extractedStageMap = evaluateWorld2InIsolatedSandbox(raw);
+        const names = Object.keys(extractedStageMap);
+        selEl.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join("");
+        selWrap.style.display = "flex";
+        renderImportPreview(normalizeAndValidatePayload(extractedStageMap[names[0]], `world_maps.js -> ${names[0]}`));
+        return;
+      }
+      if (raw.startsWith("{") || raw.startsWith("[")) {
+        try { renderImportPreview(normalizeAndValidatePayload(JSON.parse(raw), "標準 JSON 格式")); return; } catch (_) {}
+        const cleaned = raw.replace(/;\s*$/, "");
+        renderImportPreview(normalizeAndValidatePayload(new SafeJSLiteralParser(cleaned).parseValue(), "JS 字面量物件/陣列"));
+        return;
+      }
+      const named = parseNamedJSAssignments(raw);
+      const keys = Object.keys(named);
+      if (keys.length > 0) {
+        if (named.customMapStrings) {
+          renderImportPreview(normalizeAndValidatePayload({
+            mapStrings: named.customMapStrings,
+            enemySpawns: named.customEnemySpawns || [],
+            platformSpawns: named.customPlatformSpawns || [],
+            collectibles: named.customCollectibles || []
+          }, "複合變數段落 (customMapStrings)"));
+          return;
+        }
+        const mapCandidates = {};
+        for (const k of keys) {
+          const val = named[k];
+          if (Array.isArray(val) && val.length > 0 && typeof val[0] === "string") mapCandidates[`${k} (${val.length}×${val[0].length})`] = val;
+          else if (val && typeof val === "object" && Array.isArray(val.mapStrings)) mapCandidates[k] = val;
+        }
+        const candNames = Object.keys(mapCandidates);
+        if (candNames.length > 0) {
+          if (candNames.length > 1) {
+            extractedStageMap = mapCandidates;
+            selEl.innerHTML = candNames.map(n => `<option value="${n}">${n}</option>`).join("");
+            selWrap.style.display = "flex";
+          }
+          renderImportPreview(normalizeAndValidatePayload(mapCandidates[candNames[0]], candNames[0]));
+          return;
+        }
+      }
+      throw new Error("無法識別程式碼格式。請確認包含 mapStrings 陣列、關卡物件或 world_maps.js 原始碼。");
+    } catch (err) { showImportError(err.message || String(err)); }
+  });
+
+  document.getElementById("w2StageSelect").addEventListener("change", e => {
+    if (extractedStageMap && extractedStageMap[e.target.value]) {
+      renderImportPreview(normalizeAndValidatePayload(extractedStageMap[e.target.value], e.target.value));
+    }
+  });
+
+  document.getElementById("btnConfirmImport").addEventListener("click", () => {
+    if (!pendingImport) return;
+    pushHistory();
+    state = cloneState(pendingImport);
+    ui.selectedEntity = null;
+    ui.selectionRect = null;
+    closeInspector();
+    syncMetaInputs();
+    document.getElementById("importModal").classList.remove("open");
+    viewport.scrollLeft = 0;
+    onMapChanged(true);
+  });
+
+  window.addEventListener("dragover", e => e.preventDefault());
+  window.addEventListener("drop", e => {
+    e.preventDefault();
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      document.getElementById("importTextarea").value = ev.target.result;
+      document.getElementById("importModal").classList.add("open");
+      document.getElementById("btnParsePreview").click();
+    };
+    reader.readAsText(file, "UTF-8");
+  });
+
+  function generateExportCode(format) {
+    const mapStrings = state.grid.map(row => row.join(""));
+    const cfgOut = { ...state.config, totalCols: state.config.totalCols };
+    if (format === "js_map_only") {
+      const varName = "MAP_" + String(state.config.id).replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
+      return `const ${varName} = [\n${mapStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n];\n`;
+    }
+    if (format === "js_custom_vars") {
+      let out = `const customMapStrings = [\n${mapStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n];\n\n`;
+      out += `const customEnemySpawns = ${JSON.stringify(state.enemySpawns, null, 2)};\n\n`;
+      out += `const customPlatformSpawns = ${JSON.stringify(state.platformSpawns, null, 2)};\n`;
+      if (state.collectibles.length > 0) out += `\nconst customCollectibles = ${JSON.stringify(state.collectibles, null, 2)};\n`;
+      return out;
+    }
+    const payload = { config: cfgOut, mapStrings, enemySpawns: state.enemySpawns, platformSpawns: state.platformSpawns };
+    if (state.collectibles.length > 0) payload.collectibles = state.collectibles;
+    if (Object.keys(state.extraFields).length > 0) payload.extraFields = state.extraFields;
+    if (format === "json_project") return JSON.stringify(payload, null, 2);
+    const varName = "LEVEL_DATA_" + String(state.config.id).replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
+    return `const ${varName} = {\n` +
+      `  config: ${JSON.stringify(cfgOut, null, 2).replace(/\n/g, "\n  ")},\n` +
+      `  mapStrings: [\n${mapStrings.map(s => "    " + JSON.stringify(s)).join(",\n")}\n  ],\n` +
+      `  enemySpawns: ${JSON.stringify(state.enemySpawns, null, 2).replace(/\n/g, "\n  ")},\n` +
+      `  platformSpawns: ${JSON.stringify(state.platformSpawns, null, 2).replace(/\n/g, "\n  ")}` +
+      (state.collectibles.length > 0 ? `,\n  collectibles: ${JSON.stringify(state.collectibles, null, 2).replace(/\n/g, "\n  ")}` : "") +
+      (Object.keys(state.extraFields).length > 0 ? `,\n  extraFields: ${JSON.stringify(state.extraFields, null, 2).replace(/\n/g, "\n  ")}` : "") +
+      `\n};\n`;
+  }
+
+  // =========================================================================
+  // 地圖體檢儀
+  // =========================================================================
+  function isSolidChar(ch) {
+    return ch !== " " && ch !== "I" && ch !== "A" && ch !== "L" && ch !== "F" &&
+           ch !== "|" && ch !== "C" && ch !== "O" && ch !== "Q" && ch !== "V" &&
+           ch !== "K" && ch !== "R" && ch !== "r" && !(state.world === 2 && ch === "H");
+  }
+
+  function runMapAudit() {
+    const issues = [];
+    const cols = state.config.totalCols;
+    let hasGoal = false;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ch = state.grid[r][c];
+        if (ch === "|" || ch === "F" || ch === "A" || (state.world === 2 && ch === "H")) hasGoal = true;
+      }
+    }
+    if (!hasGoal && !state.config.isBossStage) {
+      issues.push({ col: cols - 10, row: 10, text: "未放置終點旗桿 (| / F) 或秘密紅旗 (H)，且未勾選 Boss 關卡。" });
+    }
+    state.enemySpawns.forEach((en, idx) => {
+      if (en.col < 0 || en.col >= cols || en.row < 0 || en.row >= ROWS) {
+        issues.push({ col: 0, row: 0, text: `敵人 #${idx + 1} (${en.type}) 超出地圖邊界。` });
+      } else if (isSolidChar(state.grid[en.row][en.col])) {
+        issues.push({ col: en.col, row: en.row, text: `敵人 #${idx + 1} (${en.type}) 在 (${en.col}, ${en.row}) 重疊在實心方塊內。` });
+      }
+    });
+
+    let pitStart = -1;
+    for (let c = 0; c < cols; c++) {
+      let hasFloor = false;
+      for (let r = 3; r < ROWS; r++) {
+        if (isSolidChar(state.grid[r][c])) { hasFloor = true; break; }
+      }
+      const covered = state.platformSpawns.some(pl => {
+        const minC = Math.floor(Math.min(pl.minX, pl.x) / TILE_PX);
+        const maxC = Math.ceil((Math.max(pl.maxX, pl.x) + pl.w) / TILE_PX);
+        return c >= minC && c <= maxC;
+      });
+      if (!hasFloor && !covered) {
+        if (pitStart === -1) pitStart = c;
+      } else if (pitStart !== -1) {
+        if (c - pitStart >= 8) issues.push({ col: pitStart, row: 13, text: `Col ${pitStart} ~ ${c - 1} 存在連續 ${c - pitStart} 格無地面且無移動平台覆蓋的深坑。` });
+        pitStart = -1;
+      }
+    }
+    if (pitStart !== -1 && cols - pitStart >= 8) {
+      issues.push({ col: pitStart, row: 13, text: `Col ${pitStart} ~ ${cols - 1} 末端存在連續 ${cols - pitStart} 格無地面深坑。` });
+    }
+
+    ui.auditIssues = issues;
+    const pill = document.getElementById("auditPill");
+    if (issues.length === 0) {
+      pill.className = "status-pill status-ok";
+      pill.textContent = "✔ 地圖體檢正常（點擊檢視）";
+    } else {
+      pill.className = "status-pill status-warn";
+      pill.textContent = `⚠ 發現 ${issues.length} 項潛在設計問題（點擊檢視）`;
+    }
+  }
+
+  // =========================================================================
+  // 功能 1：地圖區塊框選、複製與幽靈預覽貼上
+  // =========================================================================
+  function copySelectedRegion() {
+    const sel = ui.selectionRect;
+    if (!sel) return;
+    const c1 = Math.min(sel.c1, sel.c2);
+    const c2 = Math.max(sel.c1, sel.c2);
+    const r1 = Math.min(sel.r1, sel.r2);
+    const r2 = Math.max(sel.r1, sel.r2);
+
+    const tiles = [];
+    for (let r = r1; r <= r2; r++) {
+      const rowSlice = [];
+      for (let c = c1; c <= c2; c++) rowSlice.push(state.grid[r][c]);
+      tiles.push(rowSlice);
+    }
+
+    const includeEntities = document.getElementById("chkCopyEntities").checked;
+    const enemies = [], platforms = [], collectibles = [];
+
+    if (includeEntities) {
+      state.enemySpawns.forEach(en => {
+        if (en.col >= c1 && en.col <= c2 && en.row >= r1 && en.row <= r2) {
+          enemies.push({ type: en.type, dCol: en.col - c1, dRow: en.row - r1 });
+        }
+      });
+      state.platformSpawns.forEach(pl => {
+        const pCol = Math.floor(pl.x / TILE_PX);
+        const pRow = Math.floor(pl.y / TILE_PX);
+        if (pCol >= c1 && pCol <= c2 && pRow >= r1 && pRow <= r2) {
+          platforms.push({
+            dCol: pCol - c1,
+            dRow: pRow - r1,
+            w: pl.w,
+            h: pl.h,
+            relMinX: pl.minX - pl.x,
+            relMaxX: pl.maxX - pl.x,
+            speed: pl.speed,
+            dx: pl.dx
+          });
+        }
+      });
+      state.collectibles.forEach(colItem => {
+        if (colItem.col >= c1 && colItem.col <= c2 && colItem.row >= r1 && colItem.row <= r2) {
+          collectibles.push({ dCol: colItem.col - c1, dRow: colItem.row - r1 });
+        }
+      });
+    }
+
+    ui.clipboardRegion = {
+      width: c2 - c1 + 1,
+      height: r2 - r1 + 1,
+      tiles,
+      enemies,
+      platforms,
+      collectibles
+    };
+    document.getElementById("btnToolPaste").disabled = false;
+    setTool("paste");
+  }
+
+  function pasteRegionAt(targetCol, targetRow) {
+    const clip = ui.clipboardRegion;
+    if (!clip) return;
+    pushHistory();
+    const maxCols = state.config.totalCols;
+
+    for (let dr = 0; dr < clip.height; dr++) {
+      const r = targetRow + dr;
+      if (r < 0 || r >= ROWS) continue;
+      for (let dc = 0; dc < clip.width; dc++) {
+        const c = targetCol + dc;
+        if (c < 0 || c >= maxCols) continue;
+        state.grid[r][c] = clip.tiles[dr][dc];
+      }
+    }
+
+    clip.enemies.forEach(en => {
+      const c = targetCol + en.dCol;
+      const r = targetRow + en.dRow;
+      if (c >= 0 && c < maxCols && r >= 0 && r < ROWS) {
+        state.enemySpawns.push({ type: en.type, col: c, row: r });
+      }
+    });
+
+    clip.platforms.forEach(pl => {
+      const c = targetCol + pl.dCol;
+      const r = targetRow + pl.dRow;
+      if (c >= 0 && c < maxCols && r >= 0 && r < ROWS) {
+        const newX = c * TILE_PX;
+        const newY = r * TILE_PX;
+        state.platformSpawns.push({
+          x: newX,
+          y: newY,
+          w: pl.w,
+          h: pl.h,
+          minX: Math.max(0, newX + pl.relMinX),
+          maxX: Math.min((maxCols - 1) * TILE_PX, newX + pl.relMaxX),
+          speed: pl.speed,
+          dx: pl.dx
+        });
+      }
+    });
+
+    clip.collectibles.forEach(colItem => {
+      const c = targetCol + colItem.dCol;
+      const r = targetRow + colItem.dRow;
+      if (c >= 0 && c < maxCols && r >= 0 && r < ROWS && state.collectibles.length < 3) {
+        state.collectibles.push({ id: `${state.config.id}_${state.collectibles.length + 1}`, col: c, row: r });
+      }
+    });
+
+    onMapChanged();
+  }
+
+  // =========================================================================
+  // 功能 2：寬鬆精準物件命中偵測 + 平台軌道端點拖曳 + 雙向換算 Inspector
+  // =========================================================================
+  function hitTestEntityPixel(mx, my) {
+    const z = ui.zoom;
+    const cell = TILE_PX * z;
+
+    // 1. 優先偵測「目前已選取移動平台」的左右端點控點 (minX / maxX)
+    if (ui.selectedEntity?.kind === "platform") {
+      const pl = state.platformSpawns[ui.selectedEntity.index];
+      if (pl) {
+        const py = RULER_TOP + (pl.y / TILE_PX) * cell + Math.max(8, (pl.h / TILE_PX) * cell) / 2;
+        const minHandleX = RULER_LEFT + (pl.minX / TILE_PX) * cell;
+        const maxHandleX = RULER_LEFT + ((pl.maxX + pl.w) / TILE_PX) * cell;
+        if (Math.hypot(mx - minHandleX, my - py) <= 12) {
+          return { kind: "platform", index: ui.selectedEntity.index, handle: "minX" };
+        }
+        if (Math.hypot(mx - maxHandleX, my - py) <= 12) {
+          return { kind: "platform", index: ui.selectedEntity.index, handle: "maxX" };
+        }
+      }
+    }
+
+    // 2. 偵測敵人（放寬 ±6px 容差，很好點）
+    for (let i = state.enemySpawns.length - 1; i >= 0; i--) {
+      const en = state.enemySpawns[i];
+      const ex = RULER_LEFT + en.col * cell;
+      const ey = RULER_TOP + en.row * cell;
+      if (mx >= ex - 6 && mx <= ex + cell + 6 && my >= ey - 6 && my <= ey + cell + 6) {
+        return { kind: "enemy", index: i, handle: "body" };
+      }
+    }
+
+    // 3. 偵測蒐集物
+    for (let i = state.collectibles.length - 1; i >= 0; i--) {
+      const cItem = state.collectibles[i];
+      const cx = RULER_LEFT + cItem.col * cell;
+      const cy = RULER_TOP + cItem.row * cell;
+      if (mx >= cx - 6 && mx <= cx + cell + 6 && my >= cy - 6 && my <= cy + cell + 6) {
+        return { kind: "collectible", index: i, handle: "body" };
+      }
+    }
+
+    // 4. 偵測移動平台（包含平台本體與整條擺盪軌道，點軌道也能選到！）
+    for (let i = state.platformSpawns.length - 1; i >= 0; i--) {
+      const pl = state.platformSpawns[i];
+      const px = RULER_LEFT + (pl.x / TILE_PX) * cell;
+      const py = RULER_TOP + (pl.y / TILE_PX) * cell;
+      const pw = (pl.w / TILE_PX) * cell;
+      const ph = Math.max(12, (pl.h / TILE_PX) * cell);
+      const trackLeft = RULER_LEFT + (Math.min(pl.minX, pl.x) / TILE_PX) * cell;
+      const trackRight = RULER_LEFT + ((Math.max(pl.maxX, pl.x) + pl.w) / TILE_PX) * cell;
+
+      if (mx >= px - 4 && mx <= px + pw + 4 && my >= py - 6 && my <= py + ph + 6) {
+        return { kind: "platform", index: i, handle: "body" };
+      }
+      if (mx >= trackLeft && mx <= trackRight && Math.abs(my - (py + ph / 2)) <= 10) {
+        return { kind: "platform", index: i, handle: "body" };
+      }
+    }
+
+    return null;
+  }
+
+  function openInspector() {
+    const panel = document.getElementById("inspectorPanel");
+    const title = document.getElementById("inspTitle");
+    const content = document.getElementById("inspContent");
+    const sel = ui.selectedEntity;
+    if (!sel) { closeInspector(); return; }
+    panel.classList.add("open");
+
+    if (sel.kind === "enemy") {
+      const en = state.enemySpawns[sel.index];
+      if (!en) { closeInspector(); return; }
+      title.textContent = `👾 敵人屬性 #${sel.index + 1}`;
+      content.innerHTML = `
+        <div class="insp-card">
+          <div class="insp-card-title">基本類型</div>
+          <div class="field-row">
+            <label>敵人種類 (type)</label>
+            <select id="inspEnemyType">
+              <option value="goomba" ${en.type === "goomba" ? "selected" : ""}>goomba (栗寶寶 - 地面巡邏)</option>
+              <option value="koopa" ${en.type === "koopa" ? "selected" : ""}>koopa (綠龜 - 可踩成龜殼)</option>
+              <option value="parakoopa" ${en.type === "parakoopa" ? "selected" : ""}>parakoopa (飛天紅龜 - 上下浮動)</option>
+            </select>
+          </div>
+        </div>
+        <div class="insp-card">
+          <div class="insp-card-title">生成座標 (直接拖曳或鍵盤方向鍵微調)</div>
+          <div class="field-grid">
+            <div class="field-row"><label>欄 (col) <span>${en.col * TILE_PX + 20}px</span></label><input type="number" id="inspEnCol" value="${en.col}" min="0" max="${state.config.totalCols - 1}" /></div>
+            <div class="field-row"><label>列 (row) <span>${en.row * TILE_PX}px</span></label><input type="number" id="inspEnRow" value="${en.row}" min="0" max="14" /></div>
+          </div>
+        </div>
+        <div class="hint-box">操作提示：可直接在畫布上拖曳此敵人，或按 <b>↑ ↓ ← →</b> 微調位置、按 <b>Delete</b> 刪除。</div>
+      `;
+      document.getElementById("inspEnemyType").onchange = e => { pushHistory(); en.type = e.target.value; onMapChanged(); };
+      document.getElementById("inspEnCol").onchange = e => { pushHistory(); en.col = Number(e.target.value); openInspector(); onMapChanged(); };
+      document.getElementById("inspEnRow").onchange = e => { pushHistory(); en.row = Number(e.target.value); openInspector(); onMapChanged(); };
+
+    } else if (sel.kind === "platform") {
+      const pl = state.platformSpawns[sel.index];
+      if (!pl) { closeInspector(); return; }
+      const colX = +(pl.x / TILE_PX).toFixed(2);
+      const colY = +(pl.y / TILE_PX).toFixed(2);
+      const colMin = +(pl.minX / TILE_PX).toFixed(2);
+      const colMax = +(pl.maxX / TILE_PX).toFixed(2);
+      const wTiles = +(pl.w / TILE_PX).toFixed(1);
+
+      title.textContent = `═ 移動平台 #${sel.index + 1}`;
+      content.innerHTML = `
+        <div class="insp-card">
+          <div class="insp-card-title">初始位置與尺寸</div>
+          <div class="field-grid">
+            <div class="field-row"><label>初始欄 (Col) <span>${pl.x}px</span></label><input type="number" id="inspPlColX" step="0.5" value="${colX}" /></div>
+            <div class="field-row"><label>高度列 (Row) <span>${pl.y}px</span></label><input type="number" id="inspPlColY" step="0.5" value="${colY}" /></div>
+          </div>
+          <div class="field-grid">
+            <div class="field-row"><label>平台寬度 (格) <span>${pl.w}px</span></label><input type="number" id="inspPlWTiles" step="0.5" min="1" max="12" value="${wTiles}" /></div>
+            <div class="field-row">
+              <label>移動速度 (speed)</label>
+              <div style="display:flex; gap:4px;">
+                <input type="number" id="inspPlSpeed" step="0.2" value="${pl.speed}" style="width:100%;" />
+                <button id="btnFlipSpeed" title="反轉初始移動方向">⇄</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="insp-card">
+          <div class="insp-card-title">左右移動範圍 (可直接拖曳畫布青色圓點)</div>
+          <div class="field-grid">
+            <div class="field-row"><label>左端點 Col <span>${pl.minX}px</span></label><input type="number" id="inspPlMinCol" step="0.5" value="${colMin}" /></div>
+            <div class="field-row"><label>右端點 Col <span>${pl.maxX}px</span></label><input type="number" id="inspPlMaxCol" step="0.5" value="${colMax}" /></div>
+          </div>
+          <div style="font-size:11px; color:var(--accent);">總擺盪距離：<b>${+(colMax - colMin).toFixed(1)} 格</b>（${pl.maxX - pl.minX} px）</div>
+        </div>
+        <div class="hint-box">畫布操作：拖曳<b>平台本體</b>可整體平移；拖曳左右兩側<b>青色圓點控點</b>可直接拉動擺盪邊界！</div>
+      `;
+
+      document.getElementById("inspPlColX").onchange = e => {
+        pushHistory();
+        const newX = Math.round(Number(e.target.value) * TILE_PX);
+        const diff = newX - pl.x;
+        pl.x = newX; pl.minX += diff; pl.maxX += diff;
+        openInspector(); onMapChanged();
+      };
+      document.getElementById("inspPlColY").onchange = e => {
+        pushHistory();
+        pl.y = Math.round(Number(e.target.value) * TILE_PX);
+        openInspector(); onMapChanged();
+      };
+      document.getElementById("inspPlWTiles").onchange = e => {
+        pushHistory();
+        pl.w = Math.max(20, Math.round(Number(e.target.value) * TILE_PX));
+        openInspector(); onMapChanged();
+      };
+      document.getElementById("inspPlSpeed").onchange = e => {
+        pushHistory();
+        pl.speed = Number(e.target.value);
+        openInspector(); onMapChanged();
+      };
+      document.getElementById("btnFlipSpeed").onclick = () => {
+        pushHistory();
+        pl.speed = +(pl.speed * -1).toFixed(2);
+        openInspector(); onMapChanged();
+      };
+      document.getElementById("inspPlMinCol").onchange = e => {
+        pushHistory();
+        pl.minX = Math.round(Number(e.target.value) * TILE_PX);
+        if (pl.minX > pl.maxX) pl.maxX = pl.minX;
+        openInspector(); onMapChanged();
+      };
+      document.getElementById("inspPlMaxCol").onchange = e => {
+        pushHistory();
+        pl.maxX = Math.round(Number(e.target.value) * TILE_PX);
+        if (pl.maxX < pl.minX) pl.minX = pl.maxX;
+        openInspector(); onMapChanged();
+      };
+
+    } else if (sel.kind === "collectible") {
+      const cItem = state.collectibles[sel.index];
+      if (!cItem) { closeInspector(); return; }
+      title.textContent = `💎 特殊蒐集物 #${sel.index + 1}`;
+      content.innerHTML = `
+        <div class="insp-card">
+          <div class="field-row"><label>識別 ID</label><input type="text" id="inspColId" value="${cItem.id}" /></div>
+          <div class="field-grid">
+            <div class="field-row"><label>欄 (col)</label><input type="number" id="inspColC" value="${cItem.col}" /></div>
+            <div class="field-row"><label>列 (row)</label><input type="number" id="inspColR" value="${cItem.row}" /></div>
+          </div>
+        </div>
+      `;
+      document.getElementById("inspColId").onchange = e => { pushHistory(); cItem.id = e.target.value; onMapChanged(); };
+      document.getElementById("inspColC").onchange = e => { pushHistory(); cItem.col = Number(e.target.value); onMapChanged(); };
+      document.getElementById("inspColR").onchange = e => { pushHistory(); cItem.row = Number(e.target.value); onMapChanged(); };
+    }
+  }
+
+  function closeInspector() { document.getElementById("inspectorPanel").classList.remove("open"); }
+  document.getElementById("btnCloseInsp").addEventListener("click", () => { ui.selectedEntity = null; closeInspector(); renderCanvas(); });
+
+  document.getElementById("btnDuplicateEntity").addEventListener("click", () => {
+    const sel = ui.selectedEntity;
+    if (!sel) return;
+    pushHistory();
+    const maxCols = state.config.totalCols;
+    if (sel.kind === "enemy") {
+      const src = state.enemySpawns[sel.index];
+      state.enemySpawns.push({ type: src.type, col: Math.min(maxCols - 1, src.col + 2), row: src.row });
+      ui.selectedEntity = { kind: "enemy", index: state.enemySpawns.length - 1 };
+    } else if (sel.kind === "platform") {
+      const src = state.platformSpawns[sel.index];
+      const shift = 4 * TILE_PX;
+      state.platformSpawns.push({
+        x: Math.min((maxCols - 3) * TILE_PX, src.x + shift),
+        y: src.y, w: src.w, h: src.h,
+        minX: Math.min((maxCols - 3) * TILE_PX, src.minX + shift),
+        maxX: Math.min((maxCols - 3) * TILE_PX, src.maxX + shift),
+        speed: src.speed, dx: src.dx
+      });
+      ui.selectedEntity = { kind: "platform", index: state.platformSpawns.length - 1 };
+    } else if (sel.kind === "collectible") {
+      if (state.collectibles.length >= 3) { alert("每關最多放置 3 顆蒐集物！"); return; }
+      const src = state.collectibles[sel.index];
+      state.collectibles.push({ id: `${state.config.id}_${state.collectibles.length + 1}`, col: Math.min(maxCols - 1, src.col + 2), row: src.row });
+      ui.selectedEntity = { kind: "collectible", index: state.collectibles.length - 1 };
+    }
+    openInspector();
+    onMapChanged();
+  });
+
+  document.getElementById("btnDeleteEntity").addEventListener("click", () => {
+    const sel = ui.selectedEntity;
+    if (!sel) return;
+    pushHistory();
+    if (sel.kind === "enemy") state.enemySpawns.splice(sel.index, 1);
+    else if (sel.kind === "platform") state.platformSpawns.splice(sel.index, 1);
+    else if (sel.kind === "collectible") state.collectibles.splice(sel.index, 1);
+    ui.selectedEntity = null;
+    closeInspector();
+    onMapChanged();
+  });
+
+  // =========================================================================
+  // 功能 3：長地圖縮圖導覽條 (Minimap Navigator)
+  // =========================================================================
+  const minimapCanvas = document.getElementById("minimapCanvas");
+  const minimapCtx = minimapCanvas.getContext("2d");
+  const minimapWrap = document.getElementById("minimapWrap");
+
+  function renderMinimap() {
+    const rect = minimapWrap.getBoundingClientRect();
+    const w = Math.max(200, Math.floor(rect.width));
+    const h = 44;
+    if (minimapCanvas.width !== w || minimapCanvas.height !== h) {
+      minimapCanvas.width = w;
+      minimapCanvas.height = h;
+    }
+
+    const cols = state.config.totalCols;
+    const cellW = w / cols;
+    const cellH = h / ROWS;
+
+    minimapCtx.fillStyle = "#090c12";
+    minimapCtx.fillRect(0, 0, w, h);
+
+    // 地形輪廓
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ch = state.grid[r][c];
+        if (ch === " ") continue;
+        minimapCtx.fillStyle = getTileBaseColor(ch);
+        minimapCtx.fillRect(c * cellW, r * cellH, Math.max(1.2, cellW), Math.max(1.2, cellH));
+      }
+    }
+
+    // 移動平台軌道
+    for (const pl of state.platformSpawns) {
+      minimapCtx.fillStyle = "#4cc9f0";
+      minimapCtx.fillRect((pl.minX / TILE_PX) * cellW, (pl.y / TILE_PX) * cellH, Math.max(3, ((pl.maxX - pl.minX + pl.w) / TILE_PX) * cellW), 2.5);
+    }
+
+    // 敵人紅點
+    for (const en of state.enemySpawns) {
+      minimapCtx.fillStyle = "#ff4d6d";
+      minimapCtx.fillRect(en.col * cellW, en.row * cellH, Math.max(2.5, cellW), Math.max(2.5, cellH));
+    }
+
+    // 中繼存檔旗線
+    if (state.config.checkpointCol > 0 && state.config.checkpointCol < cols) {
+      minimapCtx.fillStyle = "#f77f00";
+      minimapCtx.fillRect(state.config.checkpointCol * cellW, 0, 1.5, h);
+    }
+
+    // 當前主畫布可視視窗白框
+    const cell = TILE_PX * ui.zoom;
+    const startCol = Math.max(0, Math.floor(viewport.scrollLeft / cell));
+    const visibleCols = Math.min(cols, Math.ceil((viewport.clientWidth - RULER_LEFT) / cell));
+    const endCol = Math.min(cols, startCol + visibleCols);
+
+    const vx = (startCol / cols) * w;
+    const vw = Math.max(12, ((endCol - startCol) / cols) * w);
+
+    minimapCtx.fillStyle = "rgba(255, 255, 255, 0.16)";
+    minimapCtx.fillRect(vx, 0, vw, h);
+    minimapCtx.strokeStyle = "#ffffff";
+    minimapCtx.lineWidth = 1.5;
+    minimapCtx.strokeRect(vx + 0.5, 0.5, vw - 1, h - 1);
+
+    document.getElementById("minimapRangeText").textContent = `Col ${startCol} ~ ${endCol}`;
+  }
+
+  function jumpViewportFromMinimap(clientX) {
+    const rect = minimapWrap.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const targetCol = ratio * state.config.totalCols;
+    const cell = TILE_PX * ui.zoom;
+    const targetScrollX = targetCol * cell - (viewport.clientWidth - RULER_LEFT) / 2;
+    viewport.scrollLeft = Math.max(0, targetScrollX);
+    renderCanvas();
+  }
+
+  minimapWrap.addEventListener("mousedown", e => {
+    ui.isMinimapDragging = true;
+    jumpViewportFromMinimap(e.clientX);
+  });
+  window.addEventListener("mousemove", e => {
+    if (ui.isMinimapDragging) jumpViewportFromMinimap(e.clientX);
+  });
+  window.addEventListener("mouseup", () => { ui.isMinimapDragging = false; });
+
+  // =========================================================================
+  // 主畫布繪製引擎（含區塊選區、貼上幽靈預覽、平台控點把手）
+  // =========================================================================
+  const canvas = document.getElementById("mapCanvas");
+  const ctx = canvas.getContext("2d");
+  const viewport = document.getElementById("viewport");
+
+  function getTileBaseColor(ch) {
+    for (const group of Object.values(TILE_CATALOG)) {
+      for (const item of group) {
+        if (item.kind === "tile" && item.char === ch) return item.color;
+      }
+    }
+    return ch === "r" ? "#38b000" : "#c084fc";
+  }
+
+  function drawDetailedTile(ch, r, c, x, y, cell, alpha = 1.0) {
+    ctx.save();
+    if (alpha < 1) ctx.globalAlpha = alpha;
+    const isTopExposed = (r === 0 || state.grid[r - 1]?.[c] !== ch);
+
+    if (ch === "G") {
+      if (state.world === 2) {
+        ctx.fillStyle = "#d4a373";
+        ctx.fillRect(x, y, cell, cell);
+        if (isTopExposed) { ctx.fillStyle = "#faedcd"; ctx.fillRect(x, y, cell, cell * 0.22); }
+        ctx.fillStyle = "rgba(127, 85, 57, 0.35)";
+        ctx.fillRect(x + cell * 0.18, y + cell * 0.42, cell * 0.25, cell * 0.14);
+        ctx.fillRect(x + cell * 0.58, y + cell * 0.68, cell * 0.22, cell * 0.14);
+      } else {
+        ctx.fillStyle = state.config.theme === "underground" ? "#1d4ed8" : (state.config.theme === "castle" ? "#475569" : "#9c6644");
+        ctx.fillRect(x, y, cell, cell);
+        if (isTopExposed && state.config.theme === "overworld") { ctx.fillStyle = "#2ecc71"; ctx.fillRect(x, y, cell, cell * 0.24); }
+      }
+      ctx.strokeStyle = "rgba(0,0,0,0.22)";
+      ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+      ctx.restore();
+      return;
+    }
+    if (ch === "S") {
+      ctx.fillStyle = state.world === 2 ? "#b08968" : "#64748b";
+      ctx.fillRect(x, y, cell, cell);
+      ctx.strokeStyle = "rgba(255,255,255,0.25)";
+      ctx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3);
+      ctx.restore();
+      return;
+    }
+    if (ch === "B") {
+      ctx.fillStyle = state.config.theme === "underground" ? "#3b6e8c" : "#a33b20";
+      ctx.fillRect(x, y, cell, cell);
+      ctx.strokeStyle = "rgba(0,0,0,0.45)";
+      ctx.beginPath();
+      ctx.moveTo(x, y + cell * 0.5); ctx.lineTo(x + cell, y + cell * 0.5);
+      ctx.moveTo(x + cell * 0.5, y); ctx.lineTo(x + cell * 0.5, y + cell * 0.5);
+      ctx.moveTo(x + cell * 0.25, y + cell * 0.5); ctx.lineTo(x + cell * 0.25, y + cell);
+      ctx.moveTo(x + cell * 0.75, y + cell * 0.5); ctx.lineTo(x + cell * 0.75, y + cell);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if (ch === "?" || ch === "M" || ch === "*" || ch === "t") {
+      const boxColors = { "?": "#f59e0b", "M": "#ea580c", "*": "#eab308", "t": "#d97706" };
+      const symMap = { "?": "?", "M": "M", "*": "★", "t": "火" };
+      ctx.fillStyle = boxColors[ch];
+      ctx.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+      ctx.strokeStyle = "#78350f";
+      ctx.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
+      ctx.fillStyle = "#451a03";
+      const d = Math.max(2, cell * 0.08);
+      ctx.fillRect(x + 3, y + 3, d, d); ctx.fillRect(x + cell - 3 - d, y + 3, d, d);
+      ctx.fillRect(x + 3, y + cell - 3 - d, d, d); ctx.fillRect(x + cell - 3 - d, y + cell - 3 - d, d, d);
+      ctx.fillStyle = ch === "M" ? "#fff" : "#1e1b18";
+      ctx.font = `bold ${Math.max(10, Math.floor(cell * 0.52))}px sans-serif`;
+      ctx.fillText(symMap[ch], x + cell / 2, y + cell / 2 + 1);
+      ctx.restore();
+      return;
+    }
+    if (ch === "P" || ch === "p" || ch === "u") {
+      ctx.fillStyle = ch === "u" ? "#0f766e" : "#1b7f3a";
+      ctx.fillRect(x + cell * 0.08, y, cell * 0.84, cell);
+      ctx.fillStyle = "#80ed99";
+      ctx.fillRect(x + cell * 0.2, y, cell * 0.14, cell);
+      if (isTopExposed) {
+        ctx.fillStyle = ch === "u" ? "#115e59" : "#15803d";
+        ctx.fillRect(x, y, cell, cell * 0.36);
+        ctx.strokeStyle = "#052e16";
+        ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell * 0.36);
+      }
+      if (ch === "p" || ch === "u") {
+        ctx.fillStyle = "#fff";
+        ctx.font = `bold ${Math.max(9, Math.floor(cell * 0.36))}px monospace`;
+        ctx.fillText(ch === "p" ? "IN" : "OUT", x + cell / 2, y + cell * 0.65);
+      }
+      ctx.restore();
+      return;
+    }
+    if (ch === "H") {
+      if (state.world === 2) {
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(x + cell * 0.45, y, cell * 0.1, cell);
+        if (isTopExposed) {
+          ctx.fillStyle = "#e63946";
+          ctx.beginPath();
+          ctx.moveTo(x + cell * 0.55, y + 2); ctx.lineTo(x + cell * 1.15, y + cell * 0.35); ctx.lineTo(x + cell * 0.55, y + cell * 0.65);
+          ctx.closePath(); ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = "#1b7f3a"; ctx.fillRect(x, y, cell, cell);
+        ctx.fillStyle = "#80ed99"; ctx.fillRect(x, y + cell * 0.25, cell, cell * 0.18);
+      }
+      ctx.restore();
+      return;
+    }
+    if (ch === "Q" || ch === "V") {
+      ctx.fillStyle = ch === "V" ? "#9c661f" : "#e6b87d";
+      ctx.fillRect(x, y, cell, cell);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillRect(x + cell * 0.15, y + cell * 0.25, cell * 0.7, cell * 0.12);
+      ctx.fillRect(x + cell * 0.2, y + cell * 0.65, cell * 0.6, cell * 0.12);
+      if (ch === "V") {
+        ctx.fillStyle = "#fff"; ctx.font = `bold ${Math.max(9, Math.floor(cell * 0.4))}px monospace`;
+        ctx.fillText("V", x + cell / 2, y + cell / 2);
+      }
+      ctx.restore();
+      return;
+    }
+    if (ch === "K") {
+      ctx.fillStyle = "#2d6a4f";
+      ctx.fillRect(x + cell * 0.25, y + cell * 0.05, cell * 0.5, cell * 0.95);
+      ctx.fillRect(x + cell * 0.06, y + cell * 0.3, cell * 0.2, cell * 0.3);
+      ctx.fillRect(x + cell * 0.74, y + cell * 0.2, cell * 0.2, cell * 0.3);
+      if (isTopExposed) { ctx.fillStyle = "#e63946"; ctx.beginPath(); ctx.arc(x + cell / 2, y + cell * 0.1, cell * 0.14, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+      return;
+    }
+    if (ch === "L") {
+      ctx.fillStyle = "#ff2a00"; ctx.fillRect(x, y, cell, cell);
+      if (isTopExposed) { ctx.fillStyle = "#ff9e00"; ctx.fillRect(x, y, cell, cell * 0.28); }
+      ctx.restore();
+      return;
+    }
+    if (ch === "=") {
+      ctx.fillStyle = "#ddb892"; ctx.fillRect(x, y, cell, cell * 0.25);
+      ctx.fillStyle = "#6c584c"; ctx.fillRect(x, y + cell * 0.25, cell, cell * 0.22);
+      ctx.restore();
+      return;
+    }
+    if (ch === "O") {
+      ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.ellipse(x + cell / 2, y + cell / 2, cell * 0.22, cell * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#b8860b"; ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if (ch === "|" || ch === "F") {
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(x + cell * 0.42, y, cell * 0.16, cell);
+      if (ch === "|") {
+        ctx.fillStyle = "#2ecc71"; ctx.beginPath();
+        ctx.moveTo(x + cell * 0.42, y + 2); ctx.lineTo(x - cell * 0.35, y + cell * 0.38); ctx.lineTo(x + cell * 0.42, y + cell * 0.72);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+    if (ch === "R" || ch === "r") {
+      ctx.fillStyle = "#fff"; ctx.fillRect(x + cell * 0.45, y, cell * 0.1, cell);
+      if (isTopExposed) {
+        ctx.fillStyle = ch === "r" ? "#38b000" : "#f77f00"; ctx.beginPath();
+        ctx.moveTo(x + cell * 0.55, y + 2); ctx.lineTo(x + cell * 1.1, y + cell * 0.3); ctx.lineTo(x + cell * 0.55, y + cell * 0.58);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+    if (ch === "C") {
+      ctx.fillStyle = state.world === 2 ? "#b08968" : "#7f5539";
+      ctx.fillRect(x, y, cell, cell);
+      ctx.strokeStyle = "rgba(0,0,0,0.35)";
+      ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+      ctx.restore();
+      return;
+    }
+
+    ctx.fillStyle = getTileBaseColor(ch);
+    ctx.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+    ctx.fillStyle = (ch === "W" || ch === "D" || ch === "A") ? "#111" : "#fff";
+    ctx.font = `bold ${Math.max(10, Math.floor(cell * 0.45))}px monospace`;
+    ctx.fillText(ch, x + cell / 2, y + cell / 2);
+    ctx.restore();
+  }
+
+  function renderCanvas() {
+    const cols = state.config.totalCols;
+    const z = ui.zoom;
+    const cell = TILE_PX * z;
+    canvas.width = RULER_LEFT + cols * cell;
+    canvas.height = RULER_TOP + ROWS * cell;
+
+    const themeBg = {
+      oasis: "#243b55", quicksand: "#4a3520", temple: "#3b2314",
+      dark_mine: "#0d1117", sandworm_boss: "#2b1616", overworld: "#1e3a5f",
+      underground: "#0f172a", sky: "#2563eb", castle: "#18181b"
+    };
+    ctx.fillStyle = themeBg[state.config.theme] || "#1e293b";
+    ctx.fillRect(RULER_LEFT, RULER_TOP, cols * cell, ROWS * cell);
+
+    if (ui.traceImg) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(RULER_LEFT, RULER_TOP, cols * cell, ROWS * cell); ctx.clip();
+      ctx.globalAlpha = ui.traceOpacity;
+      const sc = (ui.traceScale / 100) * z;
+      ctx.drawImage(ui.traceImg, RULER_LEFT + ui.traceOffsetX * z, RULER_TOP + ui.traceOffsetY * z, ui.traceImg.width * sc, ui.traceImg.height * sc);
+      ctx.restore();
+    }
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ch = state.grid[r][c];
+        if (ch === " ") continue;
+        drawDetailedTile(ch, r, c, RULER_LEFT + c * cell, RULER_TOP + r * cell, cell);
+      }
+    }
+
+    // 矩形填充預覽
+    if (ui.isDrawing && ui.tool === "rect" && ui.rectStart && ui.hoverCol >= 0) {
+      const c1 = Math.min(ui.rectStart.col, ui.hoverCol);
+      const c2 = Math.max(ui.rectStart.col, ui.hoverCol);
+      const r1 = Math.min(ui.rectStart.row, ui.hoverRow);
+      const r2 = Math.max(ui.rectStart.row, ui.hoverRow);
+      ctx.fillStyle = "rgba(76, 201, 240, 0.28)";
+      ctx.strokeStyle = "#4cc9f0";
+      ctx.lineWidth = 2;
+      ctx.fillRect(RULER_LEFT + c1 * cell, RULER_TOP + r1 * cell, (c2 - c1 + 1) * cell, (r2 - r1 + 1) * cell);
+      ctx.strokeRect(RULER_LEFT + c1 * cell, RULER_TOP + r1 * cell, (c2 - c1 + 1) * cell, (r2 - r1 + 1) * cell);
+    }
+
+    // 區塊框選範圍高亮框
+    if (ui.selectionRect) {
+      const c1 = Math.min(ui.selectionRect.c1, ui.selectionRect.c2);
+      const c2 = Math.max(ui.selectionRect.c1, ui.selectionRect.c2);
+      const r1 = Math.min(ui.selectionRect.r1, ui.selectionRect.r2);
+      const r2 = Math.max(ui.selectionRect.r1, ui.selectionRect.r2);
+      const sx = RULER_LEFT + c1 * cell;
+      const sy = RULER_TOP + r1 * cell;
+      const sw = (c2 - c1 + 1) * cell;
+      const sh = (r2 - r1 + 1) * cell;
+      ctx.fillStyle = "rgba(6, 214, 160, 0.18)";
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.save();
+      ctx.strokeStyle = "#06d6a0";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(sx, sy, sw, sh);
+      ctx.restore();
+    }
+
+    // 貼上區塊幽靈預覽 (Ghost Preview)
+    if (ui.tool === "paste" && ui.clipboardRegion && ui.hoverCol >= 0 && ui.hoverRow >= 0) {
+      const clip = ui.clipboardRegion;
+      for (let dr = 0; dr < clip.height; dr++) {
+        const r = ui.hoverRow + dr;
+        if (r >= ROWS) continue;
+        for (let dc = 0; dc < clip.width; dc++) {
+          const c = ui.hoverCol + dc;
+          if (c >= cols) continue;
+          const ch = clip.tiles[dr][dc];
+          if (ch !== " ") drawDetailedTile(ch, r, c, RULER_LEFT + c * cell, RULER_TOP + r * cell, cell, 0.65);
+        }
+      }
+      ctx.save();
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 3]);
+      ctx.strokeRect(
+        RULER_LEFT + ui.hoverCol * cell,
+        RULER_TOP + ui.hoverRow * cell,
+        Math.min(clip.width, cols - ui.hoverCol) * cell,
+        Math.min(clip.height, ROWS - ui.hoverRow) * cell
+      );
+      ctx.restore();
+    }
+
+    // 移動平台與可拖曳軌道端點把手
+    state.platformSpawns.forEach((pl, idx) => {
+      const px = RULER_LEFT + (pl.x / TILE_PX) * cell;
+      const py = RULER_TOP + (pl.y / TILE_PX) * cell;
+      const pw = (pl.w / TILE_PX) * cell;
+      const ph = Math.max(10, (pl.h / TILE_PX) * cell);
+      const minHandleX = RULER_LEFT + (pl.minX / TILE_PX) * cell;
+      const maxHandleX = RULER_LEFT + ((pl.maxX + pl.w) / TILE_PX) * cell;
+      const isSel = (ui.selectedEntity?.kind === "platform" && ui.selectedEntity.index === idx);
+      const isHov = (ui.hoveredEntity?.kind === "platform" && ui.hoveredEntity.index === idx);
+
+      ctx.save();
+      ctx.strokeStyle = isSel ? "#ffd166" : "#4cc9f0";
+      ctx.lineWidth = isSel ? 2.2 : 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(minHandleX, py + ph / 2);
+      ctx.lineTo(maxHandleX, py + ph / 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = "#e07a5f";
+      ctx.fillRect(px, py, pw, ph);
+      ctx.fillStyle = "#f2cc8f";
+      ctx.fillRect(px + 2, py + 2, pw - 4, ph * 0.35);
+
+      ctx.strokeStyle = isSel ? "#ffd166" : (isHov ? "#4cc9f0" : "#fff");
+      ctx.lineWidth = (isSel || isHov) ? 2.5 : 1;
+      ctx.strokeRect(px, py, pw, ph);
+
+      // 選取時畫出左右兩端可拖曳的圓形範圍把手
+      if (isSel) {
+        [minHandleX, maxHandleX].forEach(hx => {
+          ctx.fillStyle = "#4cc9f0";
+          ctx.beginPath();
+          ctx.arc(hx, py + ph / 2, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+      }
+    });
+
+    // 敵人圖示
+    state.enemySpawns.forEach((en, idx) => {
+      const ex = RULER_LEFT + en.col * cell;
+      const ey = RULER_TOP + en.row * cell;
+      const isSel = (ui.selectedEntity?.kind === "enemy" && ui.selectedEntity.index === idx);
+      const isHov = (ui.hoveredEntity?.kind === "enemy" && ui.hoveredEntity.index === idx);
+
+      if (en.type === "goomba") {
+        ctx.fillStyle = "#8d5524";
+        ctx.beginPath(); ctx.arc(ex + cell / 2, ey + cell * 0.52, cell * 0.38, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = "#f1c27d"; ctx.fillRect(ex + cell * 0.3, ey + cell * 0.52, cell * 0.4, cell * 0.3);
+      } else {
+        ctx.fillStyle = en.type === "parakoopa" ? "#e63946" : "#2ec4b6";
+        ctx.beginPath(); ctx.arc(ex + cell / 2, ey + cell * 0.55, cell * 0.38, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(ex + cell * 0.28, ey + cell * 0.32, cell * 0.18, 0, Math.PI * 2); ctx.fill();
+        if (en.type === "parakoopa") {
+          ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(ex + cell * 0.68, ey + cell * 0.32, cell * 0.16, cell * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      if (isSel || isHov) {
+        ctx.strokeStyle = isSel ? "#ffd166" : "#4cc9f0";
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(ex + 1, ey + 1, cell - 2, cell - 2);
+      }
+    });
+
+    // 蒐集物
+    state.collectibles.forEach((colItem, idx) => {
+      const cx = RULER_LEFT + colItem.col * cell + cell / 2;
+      const cy = RULER_TOP + colItem.row * cell + cell / 2;
+      const isSel = (ui.selectedEntity?.kind === "collectible" && ui.selectedEntity.index === idx);
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - cell * 0.38); ctx.lineTo(cx + cell * 0.35, cy);
+      ctx.lineTo(cx, cy + cell * 0.38); ctx.lineTo(cx - cell * 0.35, cy);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = isSel ? "#ffd166" : "#fff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+
+    // 網格線
+    ctx.strokeStyle = "rgba(255,255,255,0.08)";
+    ctx.lineWidth = 1;
+    for (let c = 0; c <= cols; c++) {
+      const x = RULER_LEFT + c * cell;
+      ctx.beginPath(); ctx.moveTo(x, RULER_TOP); ctx.lineTo(x, RULER_TOP + ROWS * cell); ctx.stroke();
+    }
+    for (let r = 0; r <= ROWS; r++) {
+      const y = RULER_TOP + r * cell;
+      ctx.beginPath(); ctx.moveTo(RULER_LEFT, y); ctx.lineTo(RULER_LEFT + cols * cell, y); ctx.stroke();
+    }
+
+    if (state.config.checkpointCol > 0 && state.config.checkpointCol < cols) {
+      const cpx = RULER_LEFT + state.config.checkpointCol * cell;
+      ctx.save();
+      ctx.strokeStyle = "rgba(247, 127, 0, 0.8)";
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(cpx, RULER_TOP); ctx.lineTo(cpx, RULER_TOP + ROWS * cell); ctx.stroke();
+      ctx.restore();
+    }
+
+    const jumpMode = document.getElementById("jumpGuideMode").value;
+    if (jumpMode !== "off" && ui.tool !== "paste" && ui.hoverCol >= 0 && ui.hoverRow >= 0) {
+      const hx = RULER_LEFT + ui.hoverCol * cell;
+      const hy = RULER_TOP + ui.hoverRow * cell;
+      const pH = jumpMode === "big" ? 2 : 1;
+      const jReach = jumpMode === "big" ? 4.5 : 3.5;
+      ctx.strokeStyle = "#06d6a0";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(hx, hy - (pH - 1) * cell, cell, pH * cell);
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.7)";
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(hx, hy - jReach * cell, cell * 6, (jReach + 1) * cell);
+      ctx.setLineDash([]);
+    }
+
+    // 座標尺
+    const sl = viewport.scrollLeft;
+    const st = viewport.scrollTop;
+    ctx.fillStyle = "#161a26";
+    ctx.fillRect(sl, st, canvas.width, RULER_TOP);
+    ctx.fillRect(sl, st, RULER_LEFT, canvas.height);
+
+    ctx.fillStyle = "#9aa5c4";
+    ctx.font = "11px monospace";
+    for (let c = 0; c < cols; c++) {
+      if (z < 0.6 && c % 5 !== 0) continue;
+      const x = RULER_LEFT + c * cell + cell / 2;
+      if (x < sl + RULER_LEFT - cell || x > sl + viewport.clientWidth + cell) continue;
+      ctx.fillText(String(c), x, st + RULER_TOP / 2);
+    }
+    for (let r = 0; r < ROWS; r++) {
+      const y = RULER_TOP + r * cell + cell / 2;
+      if (y < st + RULER_TOP - cell || y > st + viewport.clientHeight + cell) continue;
+      ctx.fillText(String(r), sl + RULER_LEFT / 2, y);
+    }
+    ctx.fillStyle = "#242a3d";
+    ctx.fillRect(sl, st, RULER_LEFT, RULER_TOP);
+
+    renderMinimap();
+  }
+
+  // =========================================================================
+  // 畫布滑鼠與雙擊互動
+  // =========================================================================
+  function getPixelAndCell(e) {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    if (mx < RULER_LEFT || my < RULER_TOP) return { mx, my, col: -1, row: -1 };
+    const cell = TILE_PX * ui.zoom;
+    const col = Math.floor((mx - RULER_LEFT) / cell);
+    const row = Math.floor((my - RULER_TOP) / cell);
+    if (col < 0 || col >= state.config.totalCols || row < 0 || row >= ROWS) return { mx, my, col: -1, row: -1 };
+    return { mx, my, col, row };
+  }
+
+  function eraseAtCell(col, row) {
+    state.grid[row][col] = " ";
+    state.enemySpawns = state.enemySpawns.filter(e => !(e.col === col && e.row === row));
+    state.collectibles = state.collectibles.filter(c => !(c.col === col && c.row === row));
+    state.platformSpawns = state.platformSpawns.filter(pl => {
+      const c1 = Math.floor(pl.x / TILE_PX);
+      const c2 = Math.ceil((pl.x + pl.w) / TILE_PX) - 1;
+      const r0 = Math.floor(pl.y / TILE_PX);
+      return !(row === r0 && col >= c1 && col <= c2);
+    });
+  }
+
+  function applyBrushAt(col, row) {
+    const item = ui.brushItem;
+    if (!item) return;
+    if (item.kind === "tile") {
+      state.grid[row][col] = item.char;
+    } else if (item.kind === "enemy") {
+      state.enemySpawns = state.enemySpawns.filter(e => !(e.col === col && e.row === row));
+      state.enemySpawns.push({ type: item.enemyType, col, row });
+      ui.selectedEntity = { kind: "enemy", index: state.enemySpawns.length - 1 };
+      openInspector();
+    } else if (item.kind === "platform") {
+      const px = col * TILE_PX;
+      const py = row * TILE_PX;
+      state.platformSpawns.push({
+        x: px, y: py, w: 3 * TILE_PX, h: 16,
+        minX: Math.max(0, px - 2 * TILE_PX),
+        maxX: Math.min((state.config.totalCols - 3) * TILE_PX, px + 4 * TILE_PX),
+        speed: 2.0, dx: 0
+      });
+      ui.selectedEntity = { kind: "platform", index: state.platformSpawns.length - 1 };
+      openInspector();
+    } else if (item.kind === "collectible") {
+      const idStr = `${state.config.id}_${item.slot}`;
+      state.collectibles = state.collectibles.filter(c => c.id !== idStr && !(c.col === col && c.row === row));
+      if (state.collectibles.length >= 3) { alert("每關最多放置 3 顆特殊蒐集物！"); return; }
+      state.collectibles.push({ id: idStr, col, row });
+      ui.selectedEntity = { kind: "collectible", index: state.collectibles.length - 1 };
+      openInspector();
+    }
+  }
+
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+  // 雙擊任何實體，無論目前拿什麼工具都直接選取並打開屬性面板
+  canvas.addEventListener("dblclick", e => {
+    const { mx, my } = getPixelAndCell(e);
+    const hit = hitTestEntityPixel(mx, my);
+    if (hit) {
+      ui.selectedEntity = { kind: hit.kind, index: hit.index };
+      setTool("select");
+      openInspector();
+      renderCanvas();
+    }
+  });
+
+  canvas.addEventListener("mousedown", e => {
+    if (ui.spacePressed || e.button === 1) {
+      ui.isPanning = true;
+      ui.panStart = { x: e.clientX, y: e.clientY, scrollLeft: viewport.scrollLeft, scrollTop: viewport.scrollTop };
+      return;
+    }
+    const { mx, my, col, row } = getPixelAndCell(e);
+    if (col < 0 || row < 0) return;
+
+    if (e.button === 2) {
+      if (ui.tool === "paste") { setTool("brush"); renderCanvas(); return; }
+      pushHistory();
+      ui.isDrawing = true;
+      eraseAtCell(col, row);
+      onMapChanged();
+      return;
+    }
+
+    if (ui.tool === "eyedropper" || e.altKey) {
+      const ch = state.grid[row][col];
+      if (ch !== " ") {
+        ui.brushItem = { kind: "tile", char: ch, name: `吸取方塊 (${ch})` };
+        setTool("brush");
+      }
+      return;
+    }
+
+    if (ui.tool === "marquee") {
+      ui.isDrawing = true;
+      ui.selectionRect = { c1: col, r1: row, c2: col, r2: row };
+      document.getElementById("btnCopyRegion").disabled = false;
+      renderCanvas();
+      return;
+    }
+
+    if (ui.tool === "paste") {
+      pasteRegionAt(col, row);
+      return;
+    }
+
+    if (ui.tool === "select") {
+      const hit = hitTestEntityPixel(mx, my);
+      if (hit) {
+        pushHistory(); // 僅在按下瞬間記錄一次歷史，拖曳過程不再重複塞爆 undoStack
+        ui.selectedEntity = { kind: hit.kind, index: hit.index };
+        ui.dragMode = hit.handle || "body";
+        if (hit.kind === "platform") {
+          const pl = state.platformSpawns[hit.index];
+          ui.dragOffsetCols = col - Math.floor(pl.x / TILE_PX);
+        }
+        openInspector();
+      } else {
+        ui.selectedEntity = null;
+        closeInspector();
+      }
+      renderCanvas();
+      return;
+    }
+
+    pushHistory();
+    ui.isDrawing = true;
+    if (ui.tool === "eraser") { eraseAtCell(col, row); onMapChanged(); }
+    else if (ui.tool === "rect") { ui.rectStart = { col, row }; renderCanvas(); }
+    else if (ui.tool === "brush") { applyBrushAt(col, row); onMapChanged(); }
+  });
+
+  window.addEventListener("mousemove", e => {
+    if (ui.isPanning) {
+      viewport.scrollLeft = ui.panStart.scrollLeft - (e.clientX - ui.panStart.x);
+      viewport.scrollTop = ui.panStart.scrollTop - (e.clientY - ui.panStart.y);
+      return;
+    }
+    const { mx, my, col, row } = getPixelAndCell(e);
+    ui.hoverCol = col;
+    ui.hoverRow = row;
+
+    if (col >= 0 && row >= 0) {
+      document.getElementById("cursorInfo").textContent =
+        `座標: Col ${col}, Row ${row} (X: ${col * TILE_PX}px, Y: ${row * TILE_PX}px) | 尺寸: ${ROWS} × ${state.config.totalCols}`;
+    }
+
+    // 選取工具懸停高亮提示
+    if (ui.tool === "select" && !ui.dragMode) {
+      ui.hoveredEntity = hitTestEntityPixel(mx, my);
+      canvas.classList.toggle("pointer", Boolean(ui.hoveredEntity));
+    } else {
+      ui.hoveredEntity = null;
+      canvas.classList.remove("pointer");
+    }
+
+    // 實體或軌道控點拖曳
+    if (ui.dragMode && ui.selectedEntity && col >= 0 && row >= 0) {
+      const sel = ui.selectedEntity;
+      if (sel.kind === "enemy") {
+        state.enemySpawns[sel.index].col = col;
+        state.enemySpawns[sel.index].row = row;
+      } else if (sel.kind === "collectible") {
+        state.collectibles[sel.index].col = col;
+        state.collectibles[sel.index].row = row;
+      } else if (sel.kind === "platform") {
+        const pl = state.platformSpawns[sel.index];
+        if (ui.dragMode === "minX") {
+          pl.minX = Math.min(pl.maxX, col * TILE_PX);
+        } else if (ui.dragMode === "maxX") {
+          pl.maxX = Math.max(pl.minX, col * TILE_PX - pl.w + TILE_PX);
+        } else {
+          const targetCol = Math.max(0, col - ui.dragOffsetCols);
+          const dx = targetCol * TILE_PX - pl.x;
+          pl.x += dx;
+          pl.minX = Math.max(0, pl.minX + dx);
+          pl.maxX = Math.max(pl.minX, pl.maxX + dx);
+          pl.y = row * TILE_PX;
+        }
+      }
+      openInspector();
+      onMapChanged(false);
+      return;
+    }
+
+    if (ui.isDrawing && col >= 0 && row >= 0) {
+      if (ui.tool === "marquee" && ui.selectionRect) {
+        ui.selectionRect.c2 = col;
+        ui.selectionRect.r2 = row;
+        renderCanvas();
+      } else if (e.buttons === 2 || ui.tool === "eraser") {
+        eraseAtCell(col, row);
+        onMapChanged(false);
+      } else if (ui.tool === "brush" && ui.brushItem?.kind === "tile") {
+        state.grid[row][col] = ui.brushItem.char;
+        onMapChanged(false);
+      } else {
+        renderCanvas();
+      }
+    } else {
+      renderCanvas();
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (ui.isPanning) { ui.isPanning = false; return; }
+    if (ui.dragMode) {
+      ui.dragMode = null;
+      saveAutoBackup();
+      return;
+    }
+    if (ui.isDrawing) {
+      if (ui.tool === "rect" && ui.rectStart && ui.hoverCol >= 0) {
+        const c1 = Math.min(ui.rectStart.col, ui.hoverCol);
+        const c2 = Math.max(ui.rectStart.col, ui.hoverCol);
+        const r1 = Math.min(ui.rectStart.row, ui.hoverRow);
+        const r2 = Math.max(ui.rectStart.row, ui.hoverRow);
+        const ch = (ui.brushItem?.kind === "tile") ? ui.brushItem.char : "G";
+        for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) state.grid[r][c] = ch;
+      }
+      onMapChanged(true);
+    }
+    ui.isDrawing = false;
+    ui.rectStart = null;
+  });
+
+  viewport.addEventListener("scroll", renderCanvas);
+
+  // =========================================================================
+  // 尺寸調整、素材庫與 UI 事件綁定
+  // =========================================================================
+  function resizeMapCols(newCols) {
+    newCols = Math.max(20, Math.min(600, Math.floor(newCols)));
+    const oldCols = state.config.totalCols;
+    if (newCols === oldCols) return;
+    if (newCols < oldCols) {
+      const outE = state.enemySpawns.filter(e => e.col >= newCols).length;
+      const outP = state.platformSpawns.filter(p => Math.floor(p.x / TILE_PX) >= newCols).length;
+      const outC = state.collectibles.filter(c => c.col >= newCols).length;
+      if (outE + outP + outC > 0 && !confirm(`縮小至 ${newCols} 欄將一併移除超出邊界的實體（敵人 ${outE}、平台 ${outP}、蒐集物 ${outC}），確定繼續？`)) return;
+    }
+    pushHistory();
+    for (let r = 0; r < ROWS; r++) {
+      if (newCols > oldCols) state.grid[r] = state.grid[r].concat(new Array(newCols - oldCols).fill(r >= 13 ? "G" : " "));
+      else state.grid[r] = state.grid[r].slice(0, newCols);
+    }
+    state.config.totalCols = newCols;
+    state.enemySpawns = state.enemySpawns.filter(e => e.col < newCols);
+    state.platformSpawns = state.platformSpawns.filter(p => Math.floor(p.x / TILE_PX) < newCols);
+    state.collectibles = state.collectibles.filter(c => c.col < newCols);
+    document.getElementById("inputCols").value = newCols;
+    onMapChanged();
+  }
+
+  function renderPalette() {
+    const container = document.getElementById("paletteContainer");
+    const items = TILE_CATALOG[ui.activeTab] || [];
+    container.innerHTML = "";
+    items.forEach(item => {
+      const btn = document.createElement("button");
+      const isSelected = ui.brushItem && ui.brushItem.name === item.name;
+      btn.className = "tile-btn" + (isSelected ? " selected" : "");
+      const codeLabel = item.kind === "tile" ? `字元 '${item.char}'` : (item.enemyType || (item.slot ? `#${item.slot}` : "Platform"));
+      const badgeTxt = item.kind === "tile" ? item.char : (item.kind === "platform" ? "═" : (item.kind === "collectible" ? "◆" : "👾"));
+      btn.innerHTML = `
+        <span class="swatch" style="background:${item.color}; color:${item.fg};">${badgeTxt}</span>
+        <span class="tile-meta">
+          <span class="tile-name">${item.name}</span>
+          <span class="tile-code">${codeLabel}</span>
+        </span>
+      `;
+      btn.onclick = () => {
+        ui.brushItem = item;
+        if (["eraser", "select", "marquee", "paste"].includes(ui.tool)) setTool("brush");
+        renderPalette();
+      };
+      container.appendChild(btn);
+    });
+  }
+
+  function setTool(toolName) {
+    ui.tool = toolName;
+    document.querySelectorAll(".tool-btn").forEach(b => b.classList.toggle("active", b.dataset.tool === toolName));
+    renderCanvas();
+  }
+
+  function syncMetaInputs() {
+    document.getElementById("metaId").value = state.config.id;
+    document.getElementById("metaName").value = state.config.name;
+    document.getElementById("metaWorld").value = String(state.world);
+    document.getElementById("metaTheme").value = state.config.theme;
+    document.getElementById("metaTimeLimit").value = state.config.timeLimit;
+    document.getElementById("metaCheckpoint").value = state.config.checkpointCol;
+    document.getElementById("metaBossStage").checked = Boolean(state.config.isBossStage);
+    document.getElementById("inputCols").value = state.config.totalCols;
+    document.getElementById("metaSummaryBadge").textContent = `${state.config.id} | ${state.config.theme}`;
+  }
+
+  function saveAutoBackup() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ savedAt: new Date().toLocaleString("zh-TW"), state })); } catch (_) {}
+  }
+
+  function onMapChanged(shouldBackup = true) {
+    document.getElementById("entityStats").textContent =
+      `敵人: ${state.enemySpawns.length} | 移動平台: ${state.platformSpawns.length} | 蒐集物: ${state.collectibles.length}/3`;
+    document.getElementById("metaSummaryBadge").textContent = `${state.config.id} | ${state.config.theme}`;
+    runMapAudit();
+    renderCanvas();
+    if (shouldBackup) saveAutoBackup();
+  }
+
+  document.querySelectorAll("[data-resize]").forEach(btn => btn.addEventListener("click", () => resizeMapCols(Number(btn.dataset.resize))));
+  document.getElementById("btnApplyCols").addEventListener("click", () => resizeMapCols(Number(document.getElementById("inputCols").value)));
+  document.getElementById("btnToggleMeta").addEventListener("click", () => document.getElementById("metaDrawer").classList.toggle("open"));
+  document.getElementById("btnToggleTrace").addEventListener("click", () => document.getElementById("traceDrawer").classList.toggle("open"));
+
+  document.getElementById("metaId").addEventListener("change", e => { state.config.id = e.target.value; onMapChanged(); });
+  document.getElementById("metaName").addEventListener("change", e => { state.config.name = e.target.value; onMapChanged(); });
+  document.getElementById("metaWorld").addEventListener("change", e => { state.world = Number(e.target.value); onMapChanged(); });
+  document.getElementById("metaTheme").addEventListener("change", e => { state.config.theme = e.target.value; onMapChanged(); });
+  document.getElementById("metaTimeLimit").addEventListener("change", e => { state.config.timeLimit = Number(e.target.value); onMapChanged(); });
+  document.getElementById("metaCheckpoint").addEventListener("change", e => { state.config.checkpointCol = Number(e.target.value); onMapChanged(); });
+  document.getElementById("metaBossStage").addEventListener("change", e => { state.config.isBossStage = e.target.checked; onMapChanged(); });
+
+  document.getElementById("traceFile").addEventListener("change", e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => { ui.traceImg = img; renderCanvas(); };
+    img.src = URL.createObjectURL(file);
+  });
+  document.getElementById("traceOpacity").addEventListener("input", e => { ui.traceOpacity = Number(e.target.value); renderCanvas(); });
+  document.getElementById("traceOffsetX").addEventListener("input", e => { ui.traceOffsetX = Number(e.target.value); renderCanvas(); });
+  document.getElementById("traceOffsetY").addEventListener("input", e => { ui.traceOffsetY = Number(e.target.value); renderCanvas(); });
+  document.getElementById("traceScale").addEventListener("input", e => { ui.traceScale = Number(e.target.value); renderCanvas(); });
+  document.getElementById("btnClearTrace").addEventListener("click", () => { ui.traceImg = null; renderCanvas(); });
+
+  document.querySelectorAll(".tool-btn").forEach(btn => btn.addEventListener("click", () => {
+    if (!btn.disabled) setTool(btn.dataset.tool);
+  }));
+  document.getElementById("btnCopyRegion").addEventListener("click", copySelectedRegion);
+
+  document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
+    ui.activeTab = btn.dataset.tab;
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+    renderPalette();
+  }));
+
+  document.getElementById("btnUndo").addEventListener("click", undo);
+  document.getElementById("btnRedo").addEventListener("click", redo);
+  document.getElementById("jumpGuideMode").addEventListener("change", renderCanvas);
+  document.getElementById("btnZoomIn").addEventListener("click", () => {
+    ui.zoom = Math.min(2.0, +(ui.zoom + 0.15).toFixed(2));
+    document.getElementById("zoomLabel").textContent = Math.round(ui.zoom * 100) + "%";
+    renderCanvas();
+  });
+  document.getElementById("btnZoomOut").addEventListener("click", () => {
+    ui.zoom = Math.max(0.35, +(ui.zoom - 0.15).toFixed(2));
+    document.getElementById("zoomLabel").textContent = Math.round(ui.zoom * 100) + "%";
+    renderCanvas();
+  });
+  document.getElementById("btnNewBlank").addEventListener("click", () => {
+    if (!confirm("確定要清空目前畫布並重新建立預設空白地圖嗎？")) return;
+    pushHistory();
+    initDefaultMap();
+  });
+
+  document.getElementById("btnOpenImport").addEventListener("click", () => {
+    document.getElementById("importReportArea").style.display = "none";
+    document.getElementById("btnConfirmImport").disabled = true;
+    pendingImport = null;
+    document.getElementById("importModal").classList.add("open");
+  });
+  document.getElementById("btnCloseImport").addEventListener("click", () => document.getElementById("importModal").classList.remove("open"));
+  document.getElementById("btnCancelImport").addEventListener("click", () => document.getElementById("importModal").classList.remove("open"));
+  document.getElementById("btnUploadFile").addEventListener("click", () => document.getElementById("importFileInput").click());
+  document.getElementById("importFileInput").addEventListener("change", e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      document.getElementById("importTextarea").value = ev.target.result;
+      document.getElementById("btnParsePreview").click();
+    };
+    reader.readAsText(file, "UTF-8");
+  });
+
+  function refreshExportModal() {
+    document.getElementById("exportTextarea").value = generateExportCode(document.getElementById("exportFormatSelect").value);
+  }
+  document.getElementById("btnOpenExport").addEventListener("click", () => { refreshExportModal(); document.getElementById("exportModal").classList.add("open"); });
+  document.getElementById("exportFormatSelect").addEventListener("change", refreshExportModal);
+  document.getElementById("btnCloseExport").addEventListener("click", () => document.getElementById("exportModal").classList.remove("open"));
+  document.getElementById("btnDoneExport").addEventListener("click", () => document.getElementById("exportModal").classList.remove("open"));
+  document.getElementById("btnCopyExport").addEventListener("click", () => {
+    const ta = document.getElementById("exportTextarea");
+    ta.select();
+    navigator.clipboard?.writeText(ta.value);
+    alert("已複製到剪貼簿！");
+  });
+  document.getElementById("btnDownloadExport").addEventListener("click", () => {
+    const fmt = document.getElementById("exportFormatSelect").value;
+    const ext = fmt === "json_project" ? "json" : "js";
+    const blob = new Blob([document.getElementById("exportTextarea").value], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `level_${state.config.id}.${ext}`;
+    a.click();
+  });
+
+  function openAuditModal() {
+    runMapAudit();
+    const body = document.getElementById("auditModalBody");
+    if (ui.auditIssues.length === 0) {
+      body.innerHTML = `<div class="report-box ok"><strong style="color:var(--success);">✔ 恭喜！未偵測到任何結構或通行問題。</strong></div>`;
+    } else {
+      body.innerHTML = `<ul class="issue-list">${ui.auditIssues.map((it, i) => `<li data-idx="${i}"><strong>[Col ${it.col}, Row ${it.row}]</strong> ${it.text}</li>`).join("")}</ul>`;
+      body.querySelectorAll("li").forEach(li => {
+        li.onclick = () => {
+          const item = ui.auditIssues[Number(li.dataset.idx)];
+          viewport.scrollLeft = Math.max(0, item.col * TILE_PX * ui.zoom - viewport.clientWidth / 2);
+          document.getElementById("auditModal").classList.remove("open");
+        };
+      });
+    }
+    document.getElementById("auditModal").classList.add("open");
+  }
+  document.getElementById("btnAudit").addEventListener("click", openAuditModal);
+  document.getElementById("auditPill").addEventListener("click", openAuditModal);
+  document.getElementById("btnCloseAudit").addEventListener("click", () => document.getElementById("auditModal").classList.remove("open"));
+  document.getElementById("btnDoneAudit").addEventListener("click", () => document.getElementById("auditModal").classList.remove("open"));
+
+  // 鍵盤快捷鍵（含複製貼上、方向鍵微調實體、Delete 刪除）
+  window.addEventListener("keydown", e => {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+
+    if (e.code === "Space") { e.preventDefault(); ui.spacePressed = true; canvas.classList.add("panning"); return; }
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
+      if (ui.selectionRect) { e.preventDefault(); copySelectedRegion(); }
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+      if (ui.clipboardRegion) { e.preventDefault(); setTool("paste"); }
+      return;
+    }
+
+    if (e.key === "Escape") {
+      ui.selectionRect = null;
+      if (ui.tool === "paste") setTool("brush");
+      renderCanvas();
+      return;
+    }
+
+    // 選中實體時：方向鍵微調座標 + Delete 刪除
+    if (ui.selectedEntity) {
+      const sel = ui.selectedEntity;
+      if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        document.getElementById("btnDeleteEntity").click();
+        return;
+      }
+      const deltaMap = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      if (deltaMap[e.key]) {
+        e.preventDefault();
+        const [dc, dr] = deltaMap[e.key];
+        pushHistory();
+        if (sel.kind === "enemy") {
+          const en = state.enemySpawns[sel.index];
+          en.col = Math.max(0, Math.min(state.config.totalCols - 1, en.col + dc));
+          en.row = Math.max(0, Math.min(ROWS - 1, en.row + dr));
+        } else if (sel.kind === "collectible") {
+          const cItem = state.collectibles[sel.index];
+          cItem.col = Math.max(0, Math.min(state.config.totalCols - 1, cItem.col + dc));
+          cItem.row = Math.max(0, Math.min(ROWS - 1, cItem.row + dr));
+        } else if (sel.kind === "platform") {
+          const pl = state.platformSpawns[sel.index];
+          pl.x = Math.max(0, pl.x + dc * TILE_PX);
+          pl.minX = Math.max(0, pl.minX + dc * TILE_PX);
+          pl.maxX = Math.max(pl.minX, pl.maxX + dc * TILE_PX);
+          pl.y = Math.max(0, Math.min((ROWS - 1) * TILE_PX, pl.y + dr * TILE_PX));
+        }
+        openInspector();
+        onMapChanged();
+        return;
+      }
+    }
+
+    const k = e.key.toLowerCase();
+    if (k === "b") setTool("brush");
+    else if (k === "r") setTool("rect");
+    else if (k === "m") setTool("marquee");
+    else if (k === "e") setTool("eraser");
+    else if (k === "i") setTool("eyedropper");
+    else if (k === "v") setTool("select");
+  });
+
+  window.addEventListener("keyup", e => {
+    if (e.code === "Space") { ui.spacePressed = false; ui.isPanning = false; canvas.classList.remove("panning"); }
+  });
+
+  window.addEventListener("resize", renderMinimap);
+
+  initDefaultMap();
+  renderPalette();
+
+  try {
+    const rawBackup = localStorage.getItem(STORAGE_KEY);
+    if (rawBackup) {
+      const parsed = JSON.parse(rawBackup);
+      if (parsed && parsed.state && Array.isArray(parsed.state.grid)) {
+        const banner = document.getElementById("recoveryBanner");
+        document.getElementById("recoveryMeta").textContent = `${parsed.state.config?.id || ""} ${parsed.state.config?.name || ""}｜儲存於 ${parsed.savedAt || "稍早"}`;
+        banner.classList.add("show");
+        document.getElementById("btnRestoreBackup").onclick = () => { state = parsed.state; syncMetaInputs(); onMapChanged(false); banner.classList.remove("show"); };
+        document.getElementById("btnDismissBackup").onclick = () => banner.classList.remove("show");
+      }
+    }
+  } catch (_) {}
+})();
+</script>
+</body>
+</html>
