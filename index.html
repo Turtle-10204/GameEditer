@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Starfire Odyssey 地圖編輯器 V3.3</title>
+<title>Starfire Odyssey 地圖編輯器 V3.5</title>
 <style>
   :root {
     --bg-dark: #11141c;
@@ -70,7 +70,7 @@
   button:hover { border-color: var(--accent); }
   button.active { background: #1c4e66; border-color: var(--accent); color: #fff; font-weight: 600; }
   button.primary { background: #1f6feb; border-color: #388bfd; font-weight: 600; }
-  button.success { background: #0d7a5f; border-color: var(--success); font-weight: 600; }
+  button.success { background: #0d7a5f; border-color: #22c55e; font-weight: 600; }
   button.danger { background: #6b1d2f; border-color: var(--danger); }
   button:disabled { opacity: 0.4; cursor: not-allowed; }
 
@@ -222,6 +222,10 @@
   .issue-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
   .issue-list li { cursor: pointer; line-height: 1.4; }
   .issue-list li:hover { color: var(--accent); text-decoration: underline; }
+  .issue-tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 3px; margin-right: 4px; }
+  .tag-err { background: rgba(239, 71, 111, 0.25); color: #ff8fa3; }
+  .tag-warn { background: rgba(255, 209, 102, 0.2); color: #ffd166; }
+  .tag-info { background: rgba(76, 201, 240, 0.2); color: #4cc9f0; }
 </style>
 </head>
 <body>
@@ -234,10 +238,10 @@
   </div>
 </div>
 
-<!-- 頂部單排主工具列 -->
+<!-- 頂部單排主工具列（保留 V3.3 完整版面） -->
 <div class="topbar">
   <span class="brand">STARFIRE ODYSSEY 編輯器</span>
-  <span class="badge">V3.3</span>
+  <span class="badge">V3.5</span>
   <span class="source-pill" id="sourceFilePill">已連結原始主檔</span>
   <div class="sep"></div>
 
@@ -254,7 +258,18 @@
   </div>
 
   <div class="sep"></div>
-  <button id="btnToggleMeta">⚙ 設定 (<span id="metaSummaryBadge">2-1 | oasis</span>)</button>
+
+  <div class="control-group" title="調整地圖總列數（預設 15 列；超過 15 列會自動從上方高空擴充並底部對齊）">
+    <label>列數:</label>
+    <button data-resize-rows="15">15</button>
+    <button data-resize-rows="22">22</button>
+    <button data-resize-rows="28">28</button>
+    <input type="number" id="inputRows" min="15" max="50" value="15" style="width:48px;" />
+    <button id="btnApplyRows">套用</button>
+  </div>
+
+  <div class="sep"></div>
+  <button id="btnToggleMeta">⚙ 設定 (<span id="metaSummaryBadge">2-1 | oasis | 15×245</span>)</button>
   <button id="btnToggleTrace">🖼 底圖</button>
   <div style="flex:1;"></div>
 
@@ -262,10 +277,10 @@
   <button class="success" id="btnOpenExport">📤 匯出 / 合併覆蓋檔</button>
 </div>
 
-<!-- 折疊式關卡設定抽屜 -->
+<!-- 折疊式關卡設定抽屜（新增玩家起點 spawnCol / spawnRow 設定） -->
 <div class="drawer" id="metaDrawer">
   <div class="control-group"><label>關卡 ID:</label><input type="text" id="metaId" value="2-1" style="width:72px;" /></div>
-  <div class="control-group"><label>名稱:</label><input type="text" id="metaName" value="黃沙綠洲" style="width:130px;" /></div>
+  <div class="control-group"><label>名稱:</label><input type="text" id="metaName" value="黃沙綠洲" style="width:120px;" /></div>
   <div class="control-group">
     <label>世界規則:</label>
     <select id="metaWorld">
@@ -287,8 +302,18 @@
       <option value="castle">castle (W1 城堡)</option>
     </select>
   </div>
-  <div class="control-group"><label>限時(秒):</label><input type="number" id="metaTimeLimit" min="60" max="999" value="400" style="width:68px;" /></div>
-  <div class="control-group"><label>中繼點欄:</label><input type="number" id="metaCheckpoint" min="0" max="600" value="122" style="width:68px;" /></div>
+  <div class="control-group"><label>限時(秒):</label><input type="number" id="metaTimeLimit" min="60" max="999" value="400" style="width:64px;" /></div>
+  <div class="control-group"><label>中繼點欄:</label><input type="number" id="metaCheckpoint" min="0" max="600" value="122" style="width:64px;" /></div>
+  <div class="sep"></div>
+  <div class="control-group" title="玩家出生點欄（預設 2，秘室預設 3）">
+    <label style="color:var(--success); font-weight:600;">🚩 起點 Col:</label>
+    <input type="number" id="metaSpawnCol" min="0" max="599" value="2" style="width:56px;" />
+  </div>
+  <div class="control-group" title="玩家出生點列（預設對齊底部地板上方）">
+    <label style="color:var(--success); font-weight:600;">Row:</label>
+    <input type="number" id="metaSpawnRow" min="0" max="49" value="3" style="width:52px;" />
+  </div>
+  <button id="btnResetSpawnBottom" title="自動將玩家起點對齊底部地板上方">↺ 底部安全起點</button>
   <div class="control-group"><label><input type="checkbox" id="metaBossStage" /> Boss 關卡</label></div>
 </div>
 
@@ -311,7 +336,7 @@
     <button class="tool-btn" data-tool="paste" id="btnToolPaste" disabled title="快捷鍵 Ctrl+V">📋 貼上區塊</button>
     <button class="tool-btn" data-tool="eraser" title="快捷鍵 E">🧹 橡皮擦</button>
     <button class="tool-btn" data-tool="eyedropper" title="快捷鍵 I 或 Alt+點擊">💉 吸管</button>
-    <button class="tool-btn" data-tool="select" title="快捷鍵 V (或直接雙擊任何敵人/平台)">👆 選取物件</button>
+    <button class="tool-btn" data-tool="select" title="快捷鍵 V (或直接雙擊任何敵人/平台/起點)">👆 選取物件</button>
   </div>
   <div class="sep"></div>
   <button id="btnCopyRegion" disabled title="快捷鍵 Ctrl+C">📄 複製選區</button>
@@ -365,7 +390,7 @@
       <button id="btnCloseInsp" style="padding:2px 6px;">✕</button>
     </h3>
     <div id="inspContent"></div>
-    <div style="display:flex; gap:6px; margin-top:auto;">
+    <div style="display:flex; gap:6px; margin-top:auto;" id="inspFooterActions">
       <button id="btnDuplicateEntity" class="primary" style="flex:1;">📑 複製此物件</button>
       <button id="btnDeleteEntity" class="danger" style="flex:1;">🗑 刪除</button>
     </div>
@@ -379,7 +404,7 @@
     <button class="tab-btn" data-tab="gimmick">🚩 水管、機關與終點</button>
     <button class="tab-btn" data-tab="entity">👾 敵人與移動平台</button>
     <button class="tab-btn" data-tab="collectible">💎 蒐集物 (最多3顆)</button>
-    <span style="margin-left:auto; font-size:11px; color:var(--muted);">技巧：<b>雙擊</b>敵人或平台可直接編輯屬性｜<b>M</b> 框選 + <b>Ctrl+C / Ctrl+V</b> 複製貼上區塊</span>
+    <span style="margin-left:auto; font-size:11px; color:var(--muted);">技巧：<b>雙擊</b>敵人/平台/玩家起點可編輯屬性｜<b>M</b> 框選 + <b>Ctrl+C / Ctrl+V</b> 複製貼上區塊</span>
   </div>
   <div class="palette-items" id="paletteContainer"></div>
 </div>
@@ -387,7 +412,7 @@
 <!-- 底部狀態列 -->
 <div class="statusbar">
   <div id="cursorInfo">座標: Col 0, Row 0 (X: 0px, Y: 0px) | 尺寸: 15 × 245</div>
-  <div id="entityStats">敵人: 0 | 移動平台: 0 | 蒐集物: 0/3</div>
+  <div id="entityStats">起點: (2, 3) | 敵人: 0 | 移動平台: 0 | 蒐集物: 0/3</div>
   <div id="auditPill" class="status-pill status-ok">✔ 地圖體檢正常（點擊檢視）</div>
 </div>
 
@@ -395,14 +420,14 @@
 <div class="modal-backdrop" id="importModal">
   <div class="modal">
     <div class="modal-header">
-      <span>📥 安全匯入關卡資料（自動記憶原始主檔案結構，支援完整合併匯出）</span>
+      <span>📥 安全匯入關卡資料（支援任意列數高度、玩家起點與完整主檔案合併）</span>
       <button id="btnCloseImport">✕</button>
     </div>
     <div class="modal-body">
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <button id="btnUploadFile">📂 從本機選擇 .js / .json 檔案</button>
         <input type="file" id="importFileInput" accept=".js,.json,.txt" style="display:none;" />
-        <span style="color:var(--muted); font-size:12px;">支援 <code>world_maps.js</code>、<code>maps_world1.js</code>、<code>LEVEL_DATA</code> 物件與專案 JSON。</span>
+        <span style="color:var(--muted); font-size:12px;">支援 <code>world_maps.js</code>、<code>maps_world1.js</code>、<code>LEVEL_DATA</code> 物件（含 15 列以上高空地圖）與專案 JSON。</span>
       </div>
 
       <textarea class="code-box" id="importTextarea" placeholder="在此貼上程式碼（或直接把 world_maps.js / maps_world1.js 檔案拖曳到網頁視窗中）..."></textarea>
@@ -440,7 +465,7 @@
         <label>匯出模式：</label>
         <select id="exportFormatSelect">
           <option value="merge_full_file">⭐ 一鍵合併並匯出完整檔案（可直接取代舊的 world_maps.js / maps_world1.js）</option>
-          <option value="js_level_obj">JS 單關完整物件（LEVEL_DATA_X_X）</option>
+          <option value="js_level_obj">JS 單關完整物件（LEVEL_DATA_X_X，含 spawnCol / spawnRow）</option>
           <option value="js_custom_vars">JS 獨立變數段落（customMapStrings + Spawns）</option>
           <option value="js_map_only">純 mapStrings 字串陣列（MAP_1_X）</option>
           <option value="json_project">編輯器完整專案 JSON（含無損備份）</option>
@@ -463,7 +488,7 @@
 
 <!-- 體檢報告彈窗 -->
 <div class="modal-backdrop" id="auditModal">
-  <div class="modal" style="max-width:620px;">
+  <div class="modal" style="max-width:650px;">
     <div class="modal-header">
       <span>🩺 地圖自動化體檢報告（點擊項目可立即定位畫面）</span>
       <button id="btnCloseAudit">✕</button>
@@ -479,7 +504,8 @@
 (() => {
   "use strict";
 
-  const ROWS = 15;
+  const MIN_ROWS = 15;
+  const MAX_ROWS = 50;
   const TILE_PX = 40;
   const RULER_LEFT = 36;
   const RULER_TOP = 24;
@@ -506,6 +532,7 @@
       { kind: "tile", char: "E", name: "已敲空方塊", color: "#64748b", fg: "#fff" }
     ],
     gimmick: [
+      { kind: "spawn", name: "玩家起點 (SPAWN)", color: "#16a34a", fg: "#ffffff" },
       { kind: "tile", char: "P", name: "垂直水管", color: "#1b7f3a", fg: "#fff" },
       { kind: "tile", char: "p", name: "進補給室水管", color: "#15803d", fg: "#bbf7d0" },
       { kind: "tile", char: "u", name: "出補給室水管", color: "#0f766e", fg: "#99f6e4" },
@@ -540,8 +567,11 @@
     config: {
       id: "2-1",
       name: "黃沙綠洲",
+      totalRows: 15,
       totalCols: 245,
       checkpointCol: 122,
+      spawnCol: 2,
+      spawnRow: 3,
       isBossStage: false,
       theme: "oasis",
       timeLimit: 400
@@ -552,6 +582,10 @@
     platformSpawns: [],
     collectibles: []
   };
+
+  function getRows() {
+    return (state.grid && state.grid.length > 0) ? state.grid.length : (state.config.totalRows || 15);
+  }
 
   // 保存匯入時的原始主檔案原始碼，供「一鍵合併完整檔案」使用
   let sourceArchive = {
@@ -623,15 +657,26 @@
     document.getElementById("btnRedo").disabled = redoStack.length === 0;
   }
 
-  function createBlankGrid(cols) {
-    return Array.from({ length: ROWS }, (_, r) => new Array(cols).fill(r >= 13 ? "G" : " "));
+  function createBlankGrid(cols, rows = 15) {
+    return Array.from({ length: rows }, (_, r) => new Array(cols).fill(r >= rows - 2 ? "G" : " "));
   }
 
   function initDefaultMap() {
     state.world = 2;
-    state.config = { id: "2-1", name: "黃沙綠洲", totalCols: 245, checkpointCol: 122, isBossStage: false, theme: "oasis", timeLimit: 400 };
+    state.config = {
+      id: "2-1",
+      name: "黃沙綠洲",
+      totalRows: 15,
+      totalCols: 245,
+      checkpointCol: 122,
+      spawnCol: 2,
+      spawnRow: 3,
+      isBossStage: false,
+      theme: "oasis",
+      timeLimit: 400
+    };
     state.extraFields = {};
-    state.grid = createBlankGrid(245);
+    state.grid = createBlankGrid(245, 15);
     state.enemySpawns = [];
     state.platformSpawns = [];
     state.collectibles = [];
@@ -789,17 +834,23 @@
         }
       }
       if (typeof buildWorld2SubSecretMap === "function") {
-        out["2-1 地下秘室 (15×135)"] = {
-          config: { id: "2-1-sub", name: "2-1 地下秘室", totalCols: 135, checkpointCol: 0, isBossStage: false, theme: "underground", timeLimit: 400 },
-          ...buildWorld2SubSecretMap()
+        const subRaw = buildWorld2SubSecretMap();
+        const subRows = (subRaw.mapStrings && subRaw.mapStrings.length) ? subRaw.mapStrings.length : 15;
+        const subCols = (subRaw.mapStrings && subRaw.mapStrings[0]) ? subRaw.mapStrings[0].length : 135;
+        out[\`2-1 地下秘室 (\${subRows}×\${subCols})\`] = {
+          config: { id: "2-1-sub", name: "2-1 地下秘室", totalRows: subRows, totalCols: subCols, checkpointCol: 0, spawnCol: subRaw.spawnCol ?? 3, spawnRow: subRaw.spawnRow ?? Math.max(4, subRows - 11), isBossStage: false, theme: "underground", timeLimit: 400 },
+          ...subRaw
         };
       }
       if (typeof buildWorld2MinerSupplyRoom === "function") {
-        out["2-4 礦工補給室 (15×28)"] = {
-          config: { id: "2-4-room", name: "2-4 礦工補給室", totalCols: 28, checkpointCol: 0, isBossStage: false, theme: "dark_mine", timeLimit: 400 },
+        const roomRaw = buildWorld2MinerSupplyRoom();
+        const roomRows = (roomRaw.mapStrings && roomRaw.mapStrings.length) ? roomRaw.mapStrings.length : 15;
+        const roomCols = (roomRaw.mapStrings && roomRaw.mapStrings[0]) ? roomRaw.mapStrings[0].length : 28;
+        out[\`2-4 礦工補給室 (\${roomRows}×\${roomCols})\`] = {
+          config: { id: "2-4-room", name: "2-4 礦工補給室", totalRows: roomRows, totalCols: roomCols, checkpointCol: 0, spawnCol: roomRaw.spawnCol ?? 2, spawnRow: roomRaw.spawnRow ?? 2, isBossStage: false, theme: "dark_mine", timeLimit: 400 },
           enemySpawns: [],
           platformSpawns: [],
-          ...buildWorld2MinerSupplyRoom()
+          ...roomRaw
         };
       }
       return out;`
@@ -815,7 +866,18 @@
     const unknownTiles = new Set();
     const extraFields = {};
     let mapStrings = null;
-    let config = { id: state.config.id, name: state.config.name, totalCols: 0, checkpointCol: 0, isBossStage: false, theme: state.config.theme, timeLimit: 400 };
+    let config = {
+      id: state.config.id,
+      name: state.config.name,
+      totalRows: 15,
+      totalCols: 0,
+      checkpointCol: 0,
+      spawnCol: 2,
+      spawnRow: 3,
+      isBossStage: false,
+      theme: state.config.theme,
+      timeLimit: 400
+    };
     let enemySpawns = [], platformSpawns = [], collectibles = [], detectedWorld = 2;
 
     if (Array.isArray(rawObj)) {
@@ -829,7 +891,7 @@
       if (!Array.isArray(rawObj.mapStrings)) throw new Error("物件中找不到有效的 mapStrings 陣列");
       mapStrings = rawObj.mapStrings;
       if (rawObj.config && typeof rawObj.config === "object") {
-        const knownCfgKeys = new Set(["id", "name", "totalCols", "checkpointCol", "isBossStage", "theme", "timeLimit"]);
+        const knownCfgKeys = new Set(["id", "name", "totalRows", "totalCols", "checkpointCol", "spawnCol", "spawnRow", "isBossStage", "theme", "timeLimit"]);
         config = { ...config, ...rawObj.config };
         for (const [k, v] of Object.entries(rawObj.config)) if (!knownCfgKeys.has(k)) extraFields[`config.${k}`] = v;
       } else {
@@ -838,7 +900,10 @@
         if (rawObj.theme) config.theme = String(rawObj.theme);
         if (typeof rawObj.timeLimit === "number") config.timeLimit = rawObj.timeLimit;
       }
-      const knownTopKeys = new Set(["config", "mapStrings", "enemySpawns", "platformSpawns", "collectibles", "levelId", "levelName", "theme", "timeLimit", "extraFields"]);
+      if (rawObj.spawnCol !== undefined) config.spawnCol = Number(rawObj.spawnCol);
+      if (rawObj.spawnRow !== undefined) config.spawnRow = Number(rawObj.spawnRow);
+
+      const knownTopKeys = new Set(["config", "mapStrings", "enemySpawns", "platformSpawns", "collectibles", "levelId", "levelName", "theme", "timeLimit", "extraFields", "spawnCol", "spawnRow"]);
       for (const [k, v] of Object.entries(rawObj)) if (!knownTopKeys.has(k)) extraFields[k] = v;
       if (rawObj.extraFields && typeof rawObj.extraFields === "object") Object.assign(extraFields, rawObj.extraFields);
 
@@ -861,13 +926,35 @@
       }
     } else throw new Error("無法識別的資料結構");
 
-    if (mapStrings.length !== ROWS) warnings.push(`原始列數為 ${mapStrings.length} 列，已自動調整為遊戲標準 ${ROWS} 列`);
-    let maxCols = Math.max(...mapStrings.map(s => String(s).length), 20);
+    // 支援動態列數（15 ~ 50 列）：若不足 15 列則在上方補天空至 15 列
+    let targetRows = Math.max(MIN_ROWS, Math.min(MAX_ROWS, mapStrings.length));
+    let paddedStrings = [...mapStrings];
+    if (mapStrings.length < MIN_ROWS) {
+      const padCount = MIN_ROWS - mapStrings.length;
+      warnings.push(`原始列數為 ${mapStrings.length} 列，已在上方自動補齊 ${padCount} 列天空至 ${MIN_ROWS} 列`);
+      paddedStrings = Array(padCount).fill("").concat(paddedStrings);
+    } else if (mapStrings.length > MIN_ROWS) {
+      warnings.push(`偵測到高空擴充地圖（共 ${targetRows} 列 / ${targetRows * TILE_PX}px），已完整保留所有高度！`);
+    }
+
+    let maxCols = Math.max(...paddedStrings.map(s => String(s).length), 20);
+    config.totalRows = targetRows;
     config.totalCols = maxCols;
 
+    // 預設起點自動對齊底部地板上方（秘室預設 Col 3，一般關卡預設 Col 2）
+    const isSub = String(config.id).toLowerCase().includes("sub");
+    if (rawObj && rawObj.spawnCol === undefined && (!rawObj.config || rawObj.config.spawnCol === undefined)) {
+      config.spawnCol = isSub ? 3 : 2;
+    }
+    if (rawObj && rawObj.spawnRow === undefined && (!rawObj.config || rawObj.config.spawnRow === undefined)) {
+      config.spawnRow = Math.max(3, targetRows - 11);
+    }
+    config.spawnCol = Math.max(0, Math.min(maxCols - 1, Number(config.spawnCol) || 0));
+    config.spawnRow = Math.max(0, Math.min(targetRows - 1, Number(config.spawnRow) || 0));
+
     const grid = [];
-    for (let r = 0; r < ROWS; r++) {
-      const rawLine = r < mapStrings.length ? String(mapStrings[r]) : "";
+    for (let r = 0; r < targetRows; r++) {
+      const rawLine = String(paddedStrings[r] || "");
       if (rawLine.length !== maxCols && warnings.length < 6) warnings.push(`第 ${r} 列長度為 ${rawLine.length}，已自動補齊空白至 ${maxCols} 格`);
       const padded = rawLine.padEnd(maxCols, " ").slice(0, maxCols);
       const rowArr = [];
@@ -912,26 +999,27 @@
     reportArea.className = "report-box ok";
 
     const cfg = pendingImport.config;
+    const rowsCount = pendingImport.grid.length;
     const archiveNote = pendingArchive
       ? `<br/><span style="color:var(--accent);">🔗 已偵測並快取完整主檔（${pendingArchive.fileName}），編輯完成後可直接一鍵合併並下載覆蓋原檔！</span>`
       : "";
     summaryEl.innerHTML = `
       <strong style="color:var(--success);">✔ 解析成功（尚未寫入畫布，原畫布資料安全保留）</strong><br/>
-      來源：<b>${result.sourceLabel}</b> ｜ 關卡：<b>${cfg.id} ${cfg.name}</b> ｜ 尺寸：<b>${ROWS} × ${cfg.totalCols}</b><br/>
+      來源：<b>${result.sourceLabel}</b> ｜ 關卡：<b>${cfg.id} ${cfg.name}</b> ｜ 尺寸：<b>${rowsCount} × ${cfg.totalCols}</b> ｜ 起點：<b>(${cfg.spawnCol}, ${cfg.spawnRow})</b><br/>
       實體：敵人 <b>${pendingImport.enemySpawns.length}</b> 隻、移動平台 <b>${pendingImport.platformSpawns.length}</b> 座、蒐集物 <b>${pendingImport.collectibles.length}</b> 顆
       ${archiveNote}
     `;
     detailsEl.innerHTML = result.warnings.length > 0
       ? `<span style="color:var(--warn);">⚠ 提示：</span><ul style="margin:4px 0 0 18px;">${result.warnings.map(w => `<li>${w}</li>`).join("")}</ul>`
-      : `<span style="color:var(--success);">✔ 15 列 × ${cfg.totalCols} 欄完整還原，所有地板、敵人與移動平台均已就緒。</span>`;
+      : `<span style="color:var(--success);">✔ ${rowsCount} 列 × ${cfg.totalCols} 欄完整還原，所有地板、起點、敵人與移動平台均已就緒。</span>`;
 
     const mc = document.getElementById("previewMiniCanvas");
     const mctx = mc.getContext("2d");
     mctx.fillStyle = "#0b0e14";
     mctx.fillRect(0, 0, mc.width, mc.height);
     const cellW = mc.width / cfg.totalCols;
-    const cellH = mc.height / ROWS;
-    for (let r = 0; r < ROWS; r++) {
+    const cellH = mc.height / rowsCount;
+    for (let r = 0; r < rowsCount; r++) {
       for (let c = 0; c < cfg.totalCols; c++) {
         const ch = pendingImport.grid[r][c];
         if (ch === " ") continue;
@@ -939,6 +1027,8 @@
         mctx.fillRect(c * cellW, r * cellH, Math.max(1.5, cellW), Math.max(1.5, cellH));
       }
     }
+    mctx.fillStyle = "#22c55e";
+    mctx.fillRect(cfg.spawnCol * cellW, cfg.spawnRow * cellH, Math.max(4, cellW), Math.max(4, cellH));
     for (const en of pendingImport.enemySpawns) {
       mctx.fillStyle = "#ff4d6d";
       mctx.fillRect(en.col * cellW, en.row * cellH, Math.max(3, cellW), Math.max(3, cellH));
@@ -1038,6 +1128,7 @@
     syncMetaInputs();
     document.getElementById("importModal").classList.remove("open");
     viewport.scrollLeft = 0;
+    viewport.scrollTop = viewport.scrollHeight;
     onMapChanged(true);
   });
 
@@ -1056,11 +1147,20 @@
     reader.readAsText(file, "UTF-8");
   });
 
-  // 核心合併引擎：把目前編輯的關卡注入原始 world_maps.js 或 maps_world1.js
+  // 核心合併引擎：把目前編輯的關卡注入原始 world_maps.js 或 maps_world1.js（含 spawnCol / spawnRow）
   function buildMergedCompleteFile() {
     const mapStrings = state.grid.map(row => row.join(""));
-    const cfgOut = { ...state.config, totalCols: state.config.totalCols };
+    const rowsCount = getRows();
+    const cfgOut = {
+      ...state.config,
+      totalRows: rowsCount,
+      totalCols: state.config.totalCols,
+      spawnCol: state.config.spawnCol,
+      spawnRow: state.config.spawnRow
+    };
     const levelPayload = {
+      spawnCol: state.config.spawnCol,
+      spawnRow: state.config.spawnRow,
       config: cfgOut,
       mapStrings,
       enemySpawns: state.enemySpawns,
@@ -1074,7 +1174,6 @@
       let baseCode = sourceArchive.rawSource;
       const stageId = String(state.config.id).trim();
 
-      // 清理先前可能已經注入過的舊標記區塊（支援多次反覆匯入修改再合併）
       baseCode = baseCode.replace(/\/\* === EDITOR_OVERRIDE_START:[\s\S]*?=== EDITOR_OVERRIDE_END === \*\/\n?/g, "");
 
       const overrideJson = JSON.stringify(levelPayload, null, 2);
@@ -1092,7 +1191,7 @@
         return {
           ok: true,
           downloadName: sourceArchive.fileName || "world_maps.js",
-          message: `✔ 已將編輯後的「${stageId} ${state.config.name}」無損合併進完整 ${sourceArchive.fileName}，可直接下載並覆蓋舊檔！`,
+          message: `✔ 已將編輯後的「${stageId} ${state.config.name}」（${rowsCount}×${state.config.totalCols}，起點 (${cfgOut.spawnCol},${cfgOut.spawnRow})）無損合併進完整 ${sourceArchive.fileName}，可直接下載並覆蓋舊檔！`,
           code: headerBlock + patched
         };
       }
@@ -1136,7 +1235,7 @@
       return {
         ok: true,
         downloadName: sourceArchive.fileName || "world_maps.js",
-        message: `✔ 已將編輯後的「2-${lvlNum} ${state.config.name}」無損合併進完整 ${sourceArchive.fileName}（其餘關卡 100% 保留），可直接下載並覆蓋舊檔！`,
+        message: `✔ 已將編輯後的「2-${lvlNum} ${state.config.name}」（${rowsCount}×${state.config.totalCols}，起點 (${cfgOut.spawnCol},${cfgOut.spawnRow})）無損合併進完整 ${sourceArchive.fileName}（其餘關卡 100% 保留），可直接下載並覆蓋舊檔！`,
         code: headerBlock + patched
       };
     }
@@ -1156,7 +1255,7 @@
         return {
           ok: true,
           downloadName: sourceArchive.fileName || "maps_world1.js",
-          message: `✔ 已在完整 ${sourceArchive.fileName} 中精準替換 ${varName}，可直接下載並覆蓋舊檔！`,
+          message: `✔ 已在完整 ${sourceArchive.fileName} 中精準替換 ${varName}（${rowsCount} 列 × ${state.config.totalCols} 欄），可直接下載並覆蓋舊檔！`,
           code: merged
         };
       }
@@ -1176,24 +1275,41 @@
       return buildMergedCompleteFile().code;
     }
     const mapStrings = state.grid.map(row => row.join(""));
-    const cfgOut = { ...state.config, totalCols: state.config.totalCols };
+    const rowsCount = getRows();
+    const cfgOut = {
+      ...state.config,
+      totalRows: rowsCount,
+      totalCols: state.config.totalCols,
+      spawnCol: state.config.spawnCol,
+      spawnRow: state.config.spawnRow
+    };
     if (format === "js_map_only") {
       const varName = "MAP_" + String(state.config.id).replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
       return `const ${varName} = [\n${mapStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n];\n`;
     }
     if (format === "js_custom_vars") {
-      let out = `const customMapStrings = [\n${mapStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n];\n\n`;
+      let out = `const customSpawn = { spawnCol: ${cfgOut.spawnCol}, spawnRow: ${cfgOut.spawnRow} };\n\n`;
+      out += `const customMapStrings = [\n${mapStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n];\n\n`;
       out += `const customEnemySpawns = ${JSON.stringify(state.enemySpawns, null, 2)};\n\n`;
       out += `const customPlatformSpawns = ${JSON.stringify(state.platformSpawns, null, 2)};\n`;
       if (state.collectibles.length > 0) out += `\nconst customCollectibles = ${JSON.stringify(state.collectibles, null, 2)};\n`;
       return out;
     }
-    const payload = { config: cfgOut, mapStrings, enemySpawns: state.enemySpawns, platformSpawns: state.platformSpawns };
+    const payload = {
+      spawnCol: cfgOut.spawnCol,
+      spawnRow: cfgOut.spawnRow,
+      config: cfgOut,
+      mapStrings,
+      enemySpawns: state.enemySpawns,
+      platformSpawns: state.platformSpawns
+    };
     if (state.collectibles.length > 0) payload.collectibles = state.collectibles;
     if (Object.keys(state.extraFields).length > 0) payload.extraFields = state.extraFields;
     if (format === "json_project") return JSON.stringify(payload, null, 2);
     const varName = "LEVEL_DATA_" + String(state.config.id).replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
     return `const ${varName} = {\n` +
+      `  spawnCol: ${cfgOut.spawnCol},\n` +
+      `  spawnRow: ${cfgOut.spawnRow},\n` +
       `  config: ${JSON.stringify(cfgOut, null, 2).replace(/\n/g, "\n  ")},\n` +
       `  mapStrings: [\n${mapStrings.map(s => "    " + JSON.stringify(s)).join(",\n")}\n  ],\n` +
       `  enemySpawns: ${JSON.stringify(state.enemySpawns, null, 2).replace(/\n/g, "\n  ")},\n` +
@@ -1204,7 +1320,7 @@
   }
 
   // =========================================================================
-  // 地圖體檢儀
+  // 地圖體檢儀（含 V3.4/V3.5 玩家起點安全檢查 + 秘室檢查點提醒 + 高空地圖提示）
   // =========================================================================
   function isSolidChar(ch) {
     return ch !== " " && ch !== "I" && ch !== "A" && ch !== "L" && ch !== "F" &&
@@ -1214,29 +1330,94 @@
 
   function runMapAudit() {
     const issues = [];
+    const rows = getRows();
     const cols = state.config.totalCols;
+    const idStr = String(state.config.id || "").toLowerCase();
+    const isSubSecret = idStr.includes("sub");
+
+    // 0. 玩家起點（spawnCol / spawnRow）安全體檢
+    const sc = Number(state.config.spawnCol) || 0;
+    const sr = Number(state.config.spawnRow) || 0;
+    if (sc < 0 || sc >= cols || sr < 0 || sr >= rows) {
+      issues.push({ severity: "err", col: 0, row: 0, text: `玩家起點 (${sc}, ${sr}) 超出地圖邊界（0~${cols - 1}, 0~${rows - 1}）！` });
+    } else {
+      const tileAtSpawn = state.grid[sr][sc];
+      if (isSolidChar(tileAtSpawn)) {
+        issues.push({ severity: "err", col: sc, row: sr, text: `玩家起點 (${sc}, ${sr}) 重疊在實心方塊 '${tileAtSpawn}' 內，重生會卡牆！` });
+      } else if (tileAtSpawn === "L" || tileAtSpawn === "K") {
+        issues.push({ severity: "err", col: sc, row: sr, text: `玩家起點 (${sc}, ${sr}) 位於致命陷阱 '${tileAtSpawn}' 上，重生即受傷！` });
+      } else {
+        let hasFloorBelow = false;
+        for (let r = sr + 1; r < rows; r++) {
+          const ch = state.grid[r][sc];
+          if (ch === "L" || ch === "K") break;
+          if (isSolidChar(ch) || ch === "=") { hasFloorBelow = true; break; }
+        }
+        if (!hasFloorBelow) {
+          issues.push({ severity: "warn", col: sc, row: sr, text: `玩家起點 (${sc}, ${sr}) 正下方無落腳地面或平台，玩家出生會直接墜落！` });
+        }
+      }
+    }
+
+    // 1. 掃描終點旗與中繼存檔旗 ('R')
     let hasGoal = false;
-    for (let r = 0; r < ROWS; r++) {
+    const checkpointCols = new Set();
+    let hasQuicksandV = false;
+    for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const ch = state.grid[r][c];
         if (ch === "|" || ch === "F" || ch === "A" || (state.world === 2 && ch === "H")) hasGoal = true;
+        if (ch === "R") checkpointCols.add(c);
+        if (ch === "V") hasQuicksandV = true;
       }
     }
+
     if (!hasGoal && !state.config.isBossStage) {
-      issues.push({ col: cols - 10, row: 10, text: "未放置終點旗桿 (| / F) 或秘密紅旗 (H)，且未勾選 Boss 關卡。" });
+      issues.push({ severity: "warn", col: cols - 10, row: rows - 5, text: "未放置終點旗桿 (| / F) 或秘密紅旗 (H)，且未勾選 Boss 關卡。" });
     }
+
+    // 2. 秘室檢查點提醒（V3.4 規則）
+    if (isSubSecret && checkpointCols.size > 0) {
+      issues.push({
+        severity: "info",
+        col: Array.from(checkpointCols)[0],
+        row: rows - 4,
+        text: `秘室檢查點提醒（欄 ${Array.from(checkpointCols).join(", ")}）：本關為地下秘室，此 'R' 檢查點會寫入獨立的 subSecretCheckpointState，不會覆蓋主關卡第 122 欄檢查點。`
+      });
+    }
+    if (isSubSecret && hasQuicksandV) {
+      issues.push({
+        severity: "warn",
+        col: sc,
+        row: sr,
+        text: "地下秘室中偵測到入口流沙 'V'，秘室內建議改用緩沉流沙 'Q' 以避免重複觸發吸入過場。"
+      });
+    }
+
+    // 3. 動態高度（>15 列）相容提示
+    if (rows > 15) {
+      issues.push({
+        severity: "info",
+        col: sc,
+        row: 0,
+        text: `高空擴充地圖（共 ${rows} 列 / ${rows * TILE_PX}px）：遊戲端需搭配新版 sketch.js（cameraY 垂直跟隨）與 level_flow.js 以完整顯示高空區域。`
+      });
+    }
+
+    // 4. 敵人位置檢查
     state.enemySpawns.forEach((en, idx) => {
-      if (en.col < 0 || en.col >= cols || en.row < 0 || en.row >= ROWS) {
-        issues.push({ col: 0, row: 0, text: `敵人 #${idx + 1} (${en.type}) 超出地圖邊界。` });
+      if (en.col < 0 || en.col >= cols || en.row < 0 || en.row >= rows) {
+        issues.push({ severity: "err", col: 0, row: 0, text: `敵人 #${idx + 1} (${en.type}) 超出地圖邊界。` });
       } else if (isSolidChar(state.grid[en.row][en.col])) {
-        issues.push({ col: en.col, row: en.row, text: `敵人 #${idx + 1} (${en.type}) 在 (${en.col}, ${en.row}) 重疊在實心方塊內。` });
+        issues.push({ severity: "err", col: en.col, row: en.row, text: `敵人 #${idx + 1} (${en.type}) 在 (${en.col}, ${en.row}) 重疊在實心方塊內。` });
       }
     });
 
+    // 5. 連續無地面深坑檢查（動態對齊底部 rows）
     let pitStart = -1;
     for (let c = 0; c < cols; c++) {
       let hasFloor = false;
-      for (let r = 3; r < ROWS; r++) {
+      for (let r = 3; r < rows; r++) {
         if (isSolidChar(state.grid[r][c])) { hasFloor = true; break; }
       }
       const covered = state.platformSpawns.some(pl => {
@@ -1247,22 +1428,25 @@
       if (!hasFloor && !covered) {
         if (pitStart === -1) pitStart = c;
       } else if (pitStart !== -1) {
-        if (c - pitStart >= 8) issues.push({ col: pitStart, row: 13, text: `Col ${pitStart} ~ ${c - 1} 存在連續 ${c - pitStart} 格無地面且無移動平台覆蓋的深坑。` });
+        if (c - pitStart >= 8) issues.push({ severity: "warn", col: pitStart, row: rows - 2, text: `Col ${pitStart} ~ ${c - 1} 存在連續 ${c - pitStart} 格無地面且無移動平台覆蓋的深坑。` });
         pitStart = -1;
       }
     }
     if (pitStart !== -1 && cols - pitStart >= 8) {
-      issues.push({ col: pitStart, row: 13, text: `Col ${pitStart} ~ ${cols - 1} 末端存在連續 ${cols - pitStart} 格無地面深坑。` });
+      issues.push({ severity: "warn", col: pitStart, row: rows - 2, text: `Col ${pitStart} ~ ${cols - 1} 末端存在連續 ${cols - pitStart} 格無地面深坑。` });
     }
 
     ui.auditIssues = issues;
     const pill = document.getElementById("auditPill");
-    if (issues.length === 0) {
+    const blockingCount = issues.filter(i => i.severity === "err" || i.severity === "warn").length;
+    if (blockingCount === 0) {
       pill.className = "status-pill status-ok";
-      pill.textContent = "✔ 地圖體檢正常（點擊檢視）";
+      pill.textContent = issues.length > 0
+        ? `✔ 地圖體檢正常（含 ${issues.length} 項提醒，點擊檢視）`
+        : "✔ 地圖體檢正常（點擊檢視）";
     } else {
       pill.className = "status-pill status-warn";
-      pill.textContent = `⚠ 發現 ${issues.length} 項潛在設計問題（點擊檢視）`;
+      pill.textContent = `⚠ 發現 ${blockingCount} 項潛在設計問題（點擊檢視）`;
     }
   }
 
@@ -1320,10 +1504,11 @@
     if (!clip) return;
     pushHistory();
     const maxCols = state.config.totalCols;
+    const maxRows = getRows();
 
     for (let dr = 0; dr < clip.height; dr++) {
       const r = targetRow + dr;
-      if (r < 0 || r >= ROWS) continue;
+      if (r < 0 || r >= maxRows) continue;
       for (let dc = 0; dc < clip.width; dc++) {
         const c = targetCol + dc;
         if (c < 0 || c >= maxCols) continue;
@@ -1333,12 +1518,12 @@
 
     clip.enemies.forEach(en => {
       const c = targetCol + en.dCol, r = targetRow + en.dRow;
-      if (c >= 0 && c < maxCols && r >= 0 && r < ROWS) state.enemySpawns.push({ type: en.type, col: c, row: r });
+      if (c >= 0 && c < maxCols && r >= 0 && r < maxRows) state.enemySpawns.push({ type: en.type, col: c, row: r });
     });
 
     clip.platforms.forEach(pl => {
       const c = targetCol + pl.dCol, r = targetRow + pl.dRow;
-      if (c >= 0 && c < maxCols && r >= 0 && r < ROWS) {
+      if (c >= 0 && c < maxCols && r >= 0 && r < maxRows) {
         const newX = c * TILE_PX, newY = r * TILE_PX;
         state.platformSpawns.push({
           x: newX, y: newY, w: pl.w, h: pl.h,
@@ -1351,7 +1536,7 @@
 
     clip.collectibles.forEach(colItem => {
       const c = targetCol + colItem.dCol, r = targetRow + colItem.dRow;
-      if (c >= 0 && c < maxCols && r >= 0 && r < ROWS && state.collectibles.length < 3) {
+      if (c >= 0 && c < maxCols && r >= 0 && r < maxRows && state.collectibles.length < 3) {
         state.collectibles.push({ id: `${state.config.id}_${state.collectibles.length + 1}`, col: c, row: r });
       }
     });
@@ -1360,7 +1545,7 @@
   }
 
   // =========================================================================
-  // 寬鬆精準物件命中偵測 + 平台軌道端點拖曳 + 雙向換算 Inspector
+  // 寬鬆精準物件命中偵測（含玩家起點 SPAWN）+ 平台軌道端點拖曳 + Inspector
   // =========================================================================
   function hitTestEntityPixel(mx, my) {
     const z = ui.zoom;
@@ -1375,6 +1560,13 @@
         if (Math.hypot(mx - minHandleX, my - py) <= 12) return { kind: "platform", index: ui.selectedEntity.index, handle: "minX" };
         if (Math.hypot(mx - maxHandleX, my - py) <= 12) return { kind: "platform", index: ui.selectedEntity.index, handle: "maxX" };
       }
+    }
+
+    // 命中玩家起點 (SPAWN)
+    const sx = RULER_LEFT + state.config.spawnCol * cell;
+    const sy = RULER_TOP + state.config.spawnRow * cell;
+    if (mx >= sx - 6 && mx <= sx + cell + 6 && my >= sy - 6 && my <= sy + cell + 6) {
+      return { kind: "spawn", index: 0, handle: "body" };
     }
 
     for (let i = state.enemySpawns.length - 1; i >= 0; i--) {
@@ -1407,11 +1599,43 @@
     const panel = document.getElementById("inspectorPanel");
     const title = document.getElementById("inspTitle");
     const content = document.getElementById("inspContent");
+    const footer = document.getElementById("inspFooterActions");
     const sel = ui.selectedEntity;
     if (!sel) { closeInspector(); return; }
     panel.classList.add("open");
+    footer.style.display = sel.kind === "spawn" ? "none" : "flex";
 
-    if (sel.kind === "enemy") {
+    if (sel.kind === "spawn") {
+      const rows = getRows();
+      title.textContent = `🚩 玩家起點屬性 (SPAWN)`;
+      content.innerHTML = `
+        <div class="insp-card">
+          <div class="insp-card-title">出生點座標 (直接拖曳或鍵盤方向鍵微調)</div>
+          <div class="field-grid">
+            <div class="field-row"><label>欄 (spawnCol) <span>${state.config.spawnCol * TILE_PX + 20}px</span></label><input type="number" id="inspSpawnCol" value="${state.config.spawnCol}" min="0" max="${state.config.totalCols - 1}" /></div>
+            <div class="field-row"><label>列 (spawnRow) <span>${state.config.spawnRow * TILE_PX}px</span></label><input type="number" id="inspSpawnRow" value="${state.config.spawnRow}" min="0" max="${rows - 1}" /></div>
+          </div>
+          <button id="btnInspSnapBottom" class="primary" style="margin-top:4px;">↺ 自動對齊底部地板上方 (Col ${String(state.config.id).includes("sub") ? 3 : 2}, Row ${Math.max(3, rows - 11)})</button>
+        </div>
+        <div class="hint-box">操作提示：匯出時會自動寫入 <b>spawnCol</b> 與 <b>spawnRow</b>，供 <code>level_flow.js</code> 的 <code>enterSubSecret()</code> 與高空關卡讀取！</div>
+      `;
+      document.getElementById("inspSpawnCol").onchange = e => {
+        pushHistory();
+        state.config.spawnCol = Math.max(0, Math.min(state.config.totalCols - 1, Number(e.target.value) || 0));
+        syncMetaInputs(); openInspector(); onMapChanged();
+      };
+      document.getElementById("inspSpawnRow").onchange = e => {
+        pushHistory();
+        state.config.spawnRow = Math.max(0, Math.min(rows - 1, Number(e.target.value) || 0));
+        syncMetaInputs(); openInspector(); onMapChanged();
+      };
+      document.getElementById("btnInspSnapBottom").onclick = () => {
+        pushHistory();
+        state.config.spawnCol = String(state.config.id).includes("sub") ? 3 : 2;
+        state.config.spawnRow = Math.max(3, getRows() - 11);
+        syncMetaInputs(); openInspector(); onMapChanged();
+      };
+    } else if (sel.kind === "enemy") {
       const en = state.enemySpawns[sel.index];
       if (!en) { closeInspector(); return; }
       title.textContent = `👾 敵人屬性 #${sel.index + 1}`;
@@ -1431,7 +1655,7 @@
           <div class="insp-card-title">生成座標 (直接拖曳或鍵盤方向鍵微調)</div>
           <div class="field-grid">
             <div class="field-row"><label>欄 (col) <span>${en.col * TILE_PX + 20}px</span></label><input type="number" id="inspEnCol" value="${en.col}" min="0" max="${state.config.totalCols - 1}" /></div>
-            <div class="field-row"><label>列 (row) <span>${en.row * TILE_PX}px</span></label><input type="number" id="inspEnRow" value="${en.row}" min="0" max="14" /></div>
+            <div class="field-row"><label>列 (row) <span>${en.row * TILE_PX}px</span></label><input type="number" id="inspEnRow" value="${en.row}" min="0" max="${getRows() - 1}" /></div>
           </div>
         </div>
         <div class="hint-box">操作提示：可直接在畫布上拖曳此敵人，或按 <b>↑ ↓ ← →</b> 微調位置、按 <b>Delete</b> 刪除。</div>
@@ -1526,7 +1750,7 @@
 
   document.getElementById("btnDuplicateEntity").addEventListener("click", () => {
     const sel = ui.selectedEntity;
-    if (!sel) return;
+    if (!sel || sel.kind === "spawn") return;
     pushHistory();
     const maxCols = state.config.totalCols;
     if (sel.kind === "enemy") {
@@ -1556,7 +1780,7 @@
 
   document.getElementById("btnDeleteEntity").addEventListener("click", () => {
     const sel = ui.selectedEntity;
-    if (!sel) return;
+    if (!sel || sel.kind === "spawn") return;
     pushHistory();
     if (sel.kind === "enemy") state.enemySpawns.splice(sel.index, 1);
     else if (sel.kind === "platform") state.platformSpawns.splice(sel.index, 1);
@@ -1583,13 +1807,14 @@
     }
 
     const cols = state.config.totalCols;
+    const rows = getRows();
     const cellW = w / cols;
-    const cellH = h / ROWS;
+    const cellH = h / rows;
 
     minimapCtx.fillStyle = "#090c12";
     minimapCtx.fillRect(0, 0, w, h);
 
-    for (let r = 0; r < ROWS; r++) {
+    for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const ch = state.grid[r][c];
         if (ch === " ") continue;
@@ -1605,6 +1830,10 @@
       minimapCtx.fillStyle = "#ff4d6d";
       minimapCtx.fillRect(en.col * cellW, en.row * cellH, Math.max(2.5, cellW), Math.max(2.5, cellH));
     }
+    // 起點綠點
+    minimapCtx.fillStyle = "#06d6a0";
+    minimapCtx.fillRect(state.config.spawnCol * cellW, state.config.spawnRow * cellH, Math.max(3, cellW), Math.max(3, cellH));
+
     if (state.config.checkpointCol > 0 && state.config.checkpointCol < cols) {
       minimapCtx.fillStyle = "#f77f00";
       minimapCtx.fillRect(state.config.checkpointCol * cellW, 0, 1.5, h);
@@ -1641,7 +1870,7 @@
   window.addEventListener("mouseup", () => { ui.isMinimapDragging = false; });
 
   // =========================================================================
-  // 主畫布繪製引擎
+  // 主畫布繪製引擎（支援動態 rows 與標準 15 格天空基準線）
   // =========================================================================
   const canvas = document.getElementById("mapCanvas");
   const ctx = canvas.getContext("2d");
@@ -1781,7 +2010,7 @@
       ctx.restore(); return;
     }
     if (ch === "C") {
-      ctx.fillStyle = state.world === 2 ? "#b08968" : "#7f5539"; ctx.fillRect(x, y, cell, cell);
+      ctx.fillStyle = state.world === 2 ? "#b08968" : "#a33b20"; ctx.fillRect(x, y, cell, cell);
       ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
       ctx.restore(); return;
     }
@@ -1795,10 +2024,11 @@
 
   function renderCanvas() {
     const cols = state.config.totalCols;
+    const rows = getRows();
     const z = ui.zoom;
     const cell = TILE_PX * z;
     canvas.width = RULER_LEFT + cols * cell;
-    canvas.height = RULER_TOP + ROWS * cell;
+    canvas.height = RULER_TOP + rows * cell;
 
     const themeBg = {
       oasis: "#243b55", quicksand: "#4a3520", temple: "#3b2314",
@@ -1806,11 +2036,21 @@
       underground: "#0f172a", sky: "#2563eb", castle: "#18181b"
     };
     ctx.fillStyle = themeBg[state.config.theme] || "#1e293b";
-    ctx.fillRect(RULER_LEFT, RULER_TOP, cols * cell, ROWS * cell);
+    ctx.fillRect(RULER_LEFT, RULER_TOP, cols * cell, rows * cell);
+
+    // 若總列數 > 15，為上方高空區繪製淡藍天空漸層提示
+    if (rows > 15) {
+      const skyH = (rows - 15) * cell;
+      const grad = ctx.createLinearGradient(0, RULER_TOP, 0, RULER_TOP + skyH);
+      grad.addColorStop(0, "rgba(76, 201, 240, 0.22)");
+      grad.addColorStop(1, "rgba(76, 201, 240, 0.04)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(RULER_LEFT, RULER_TOP, cols * cell, skyH);
+    }
 
     if (ui.traceImg) {
       ctx.save();
-      ctx.beginPath(); ctx.rect(RULER_LEFT, RULER_TOP, cols * cell, ROWS * cell); ctx.clip();
+      ctx.beginPath(); ctx.rect(RULER_LEFT, RULER_TOP, cols * cell, rows * cell); ctx.clip();
       ctx.globalAlpha = ui.traceOpacity;
       const sc = (ui.traceScale / 100) * z;
       ctx.drawImage(ui.traceImg, RULER_LEFT + ui.traceOffsetX * z, RULER_TOP + ui.traceOffsetY * z, ui.traceImg.width * sc, ui.traceImg.height * sc);
@@ -1820,7 +2060,7 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    for (let r = 0; r < ROWS; r++) {
+    for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const ch = state.grid[r][c];
         if (ch === " ") continue;
@@ -1849,7 +2089,7 @@
       const clip = ui.clipboardRegion;
       for (let dr = 0; dr < clip.height; dr++) {
         const r = ui.hoverRow + dr;
-        if (r >= ROWS) continue;
+        if (r >= rows) continue;
         for (let dc = 0; dc < clip.width; dc++) {
           const c = ui.hoverCol + dc;
           if (c >= cols) continue;
@@ -1858,7 +2098,7 @@
         }
       }
       ctx.save(); ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2; ctx.setLineDash([5, 3]);
-      ctx.strokeRect(RULER_LEFT + ui.hoverCol * cell, RULER_TOP + ui.hoverRow * cell, Math.min(clip.width, cols - ui.hoverCol) * cell, Math.min(clip.height, ROWS - ui.hoverRow) * cell);
+      ctx.strokeRect(RULER_LEFT + ui.hoverCol * cell, RULER_TOP + ui.hoverRow * cell, Math.min(clip.width, cols - ui.hoverCol) * cell, Math.min(clip.height, rows - ui.hoverRow) * cell);
       ctx.restore();
     }
 
@@ -1923,20 +2163,66 @@
       ctx.strokeStyle = isSel ? "#ffd166" : "#fff"; ctx.lineWidth = 2; ctx.stroke();
     });
 
+    // 繪製玩家起點 (SPAWN) 標記
+    if (state.config.spawnCol >= 0 && state.config.spawnCol < cols && state.config.spawnRow >= 0 && state.config.spawnRow < rows) {
+      const sx = RULER_LEFT + state.config.spawnCol * cell;
+      const sy = RULER_TOP + state.config.spawnRow * cell;
+      const isSel = ui.selectedEntity?.kind === "spawn";
+      const isHov = ui.hoveredEntity?.kind === "spawn";
+      ctx.save();
+      ctx.fillStyle = "rgba(6, 214, 160, 0.24)";
+      ctx.fillRect(sx, sy, cell, cell);
+      ctx.strokeStyle = isSel ? "#ffd166" : (isHov ? "#4cc9f0" : "#06d6a0");
+      ctx.lineWidth = (isSel || isHov) ? 2.5 : 2;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(sx + 1, sy + 1, cell - 2, cell - 2);
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#06d6a0";
+      ctx.fillRect(sx + cell * 0.25, sy + 4, 3, cell - 8);
+      ctx.beginPath();
+      ctx.moveTo(sx + cell * 0.25 + 3, sy + 5);
+      ctx.lineTo(sx + cell - 4, sy + cell * 0.3);
+      ctx.lineTo(sx + cell * 0.25 + 3, sy + cell * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#bbf7d0";
+      ctx.font = `bold ${Math.max(8, Math.floor(cell * 0.25))}px sans-serif`;
+      ctx.fillText("SPAWN", sx + cell / 2, sy + cell - 5);
+      ctx.restore();
+    }
+
     ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 1;
     for (let c = 0; c <= cols; c++) {
       const x = RULER_LEFT + c * cell;
-      ctx.beginPath(); ctx.moveTo(x, RULER_TOP); ctx.lineTo(x, RULER_TOP + ROWS * cell); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, RULER_TOP); ctx.lineTo(x, RULER_TOP + rows * cell); ctx.stroke();
     }
-    for (let r = 0; r <= ROWS; r++) {
+    for (let r = 0; r <= rows; r++) {
       const y = RULER_TOP + r * cell;
       ctx.beginPath(); ctx.moveTo(RULER_LEFT, y); ctx.lineTo(RULER_LEFT + cols * cell, y); ctx.stroke();
+    }
+
+    // 超過 15 列時，標出標準 15 格高度基準線
+    if (rows > 15) {
+      const lineY = RULER_TOP + (rows - 15) * cell;
+      ctx.save();
+      ctx.strokeStyle = "rgba(76, 201, 240, 0.78)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath();
+      ctx.moveTo(RULER_LEFT, lineY);
+      ctx.lineTo(RULER_LEFT + cols * cell, lineY);
+      ctx.stroke();
+      ctx.fillStyle = "#4cc9f0";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`▲ 以上為擴充高空區（總高度 ${rows} 列 / ${rows * TILE_PX}px）`, RULER_LEFT + 8, lineY - 8);
+      ctx.restore();
     }
 
     if (state.config.checkpointCol > 0 && state.config.checkpointCol < cols) {
       const cpx = RULER_LEFT + state.config.checkpointCol * cell;
       ctx.save(); ctx.strokeStyle = "rgba(247, 127, 0, 0.8)"; ctx.setLineDash([6, 4]);
-      ctx.beginPath(); ctx.moveTo(cpx, RULER_TOP); ctx.lineTo(cpx, RULER_TOP + ROWS * cell); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cpx, RULER_TOP); ctx.lineTo(cpx, RULER_TOP + rows * cell); ctx.stroke();
       ctx.restore();
     }
 
@@ -1963,7 +2249,7 @@
       if (x < sl + RULER_LEFT - cell || x > sl + viewport.clientWidth + cell) continue;
       ctx.fillText(String(c), x, st + RULER_TOP / 2);
     }
-    for (let r = 0; r < ROWS; r++) {
+    for (let r = 0; r < rows; r++) {
       const y = RULER_TOP + r * cell + cell / 2;
       if (y < st + RULER_TOP - cell || y > st + viewport.clientHeight + cell) continue;
       ctx.fillText(String(r), sl + RULER_LEFT / 2, y);
@@ -1984,7 +2270,7 @@
     const cell = TILE_PX * ui.zoom;
     const col = Math.floor((mx - RULER_LEFT) / cell);
     const row = Math.floor((my - RULER_TOP) / cell);
-    if (col < 0 || col >= state.config.totalCols || row < 0 || row >= ROWS) return { mx, my, col: -1, row: -1 };
+    if (col < 0 || col >= state.config.totalCols || row < 0 || row >= getRows()) return { mx, my, col: -1, row: -1 };
     return { mx, my, col, row };
   }
 
@@ -2005,6 +2291,12 @@
     if (!item) return;
     if (item.kind === "tile") {
       state.grid[row][col] = item.char;
+    } else if (item.kind === "spawn") {
+      state.config.spawnCol = col;
+      state.config.spawnRow = row;
+      syncMetaInputs();
+      ui.selectedEntity = { kind: "spawn", index: 0 };
+      openInspector();
     } else if (item.kind === "enemy") {
       state.enemySpawns = state.enemySpawns.filter(e => !(e.col === col && e.row === row));
       state.enemySpawns.push({ type: item.enemyType, col, row });
@@ -2121,7 +2413,7 @@
 
     if (col >= 0 && row >= 0) {
       document.getElementById("cursorInfo").textContent =
-        `座標: Col ${col}, Row ${row} (X: ${col * TILE_PX}px, Y: ${row * TILE_PX}px) | 尺寸: ${ROWS} × ${state.config.totalCols}`;
+        `座標: Col ${col}, Row ${row} (X: ${col * TILE_PX}px, Y: ${row * TILE_PX}px) | 尺寸: ${getRows()} × ${state.config.totalCols}`;
     }
 
     if (ui.tool === "select" && !ui.dragMode) {
@@ -2134,7 +2426,11 @@
 
     if (ui.dragMode && ui.selectedEntity && col >= 0 && row >= 0) {
       const sel = ui.selectedEntity;
-      if (sel.kind === "enemy") {
+      if (sel.kind === "spawn") {
+        state.config.spawnCol = col;
+        state.config.spawnRow = row;
+        syncMetaInputs();
+      } else if (sel.kind === "enemy") {
         state.enemySpawns[sel.index].col = col;
         state.enemySpawns[sel.index].row = row;
       } else if (sel.kind === "collectible") {
@@ -2192,11 +2488,12 @@
   viewport.addEventListener("scroll", renderCanvas);
 
   // =========================================================================
-  // 尺寸調整、素材庫與 UI 事件綁定
+  // 尺寸調整（支援動態欄數 Cols + 底部對齊列數 Rows）、素材庫與 UI 事件綁定
   // =========================================================================
   function resizeMapCols(newCols) {
     newCols = Math.max(20, Math.min(600, Math.floor(newCols)));
     const oldCols = state.config.totalCols;
+    const rows = getRows();
     if (newCols === oldCols) return;
     if (newCols < oldCols) {
       const outE = state.enemySpawns.filter(e => e.col >= newCols).length;
@@ -2205,15 +2502,55 @@
       if (outE + outP + outC > 0 && !confirm(`縮小至 ${newCols} 欄將一併移除超出邊界的實體（敵人 ${outE}、平台 ${outP}、蒐集物 ${outC}），確定繼續？`)) return;
     }
     pushHistory();
-    for (let r = 0; r < ROWS; r++) {
-      if (newCols > oldCols) state.grid[r] = state.grid[r].concat(new Array(newCols - oldCols).fill(r >= 13 ? "G" : " "));
+    for (let r = 0; r < rows; r++) {
+      if (newCols > oldCols) state.grid[r] = state.grid[r].concat(new Array(newCols - oldCols).fill(r >= rows - 2 ? "G" : " "));
       else state.grid[r] = state.grid[r].slice(0, newCols);
     }
     state.config.totalCols = newCols;
+    if (state.config.spawnCol >= newCols) state.config.spawnCol = newCols - 1;
     state.enemySpawns = state.enemySpawns.filter(e => e.col < newCols);
     state.platformSpawns = state.platformSpawns.filter(p => Math.floor(p.x / TILE_PX) < newCols);
     state.collectibles = state.collectibles.filter(c => c.col < newCols);
-    document.getElementById("inputCols").value = newCols;
+    syncMetaInputs();
+    onMapChanged();
+  }
+
+  // 底部對齊（Bottom-Anchored）調整地圖列數：往上擴增天空或從頂端裁減，底部地板與所有實體座標同步平移不跑位
+  function resizeMapRows(newRows) {
+    newRows = Math.max(MIN_ROWS, Math.min(MAX_ROWS, Math.floor(newRows) || MIN_ROWS));
+    const oldRows = getRows();
+    const cols = state.config.totalCols;
+    if (newRows === oldRows) return;
+
+    const delta = newRows - oldRows;
+    if (delta < 0) {
+      const cut = -delta;
+      const lostE = state.enemySpawns.filter(e => e.row < cut).length;
+      const lostP = state.platformSpawns.filter(p => Math.floor(p.y / TILE_PX) < cut).length;
+      if (lostE + lostP > 0 && !confirm(`縮減高度至 ${newRows} 列將移除頂部 ${cut} 列內的實體（敵人 ${lostE}、平台 ${lostP}），確定繼續？`)) return;
+    }
+
+    pushHistory();
+    if (delta > 0) {
+      const topPad = Array.from({ length: delta }, () => new Array(cols).fill(" "));
+      state.grid = topPad.concat(state.grid);
+      state.config.spawnRow += delta;
+      state.enemySpawns.forEach(e => { e.row += delta; });
+      state.collectibles.forEach(c => { c.row += delta; });
+      state.platformSpawns.forEach(p => { p.y += delta * TILE_PX; });
+    } else {
+      const cut = -delta;
+      state.grid = state.grid.slice(cut);
+      state.config.spawnRow = Math.max(0, state.config.spawnRow - cut);
+      state.enemySpawns = state.enemySpawns.map(e => ({ ...e, row: e.row - cut })).filter(e => e.row >= 0);
+      state.collectibles = state.collectibles.map(c => ({ ...c, row: c.row - cut })).filter(c => c.row >= 0);
+      state.platformSpawns = state.platformSpawns
+        .map(p => ({ ...p, y: p.y - cut * TILE_PX }))
+        .filter(p => p.y >= 0);
+    }
+
+    state.config.totalRows = newRows;
+    syncMetaInputs();
     onMapChanged();
   }
 
@@ -2225,8 +2562,8 @@
       const btn = document.createElement("button");
       const isSelected = ui.brushItem && ui.brushItem.name === item.name;
       btn.className = "tile-btn" + (isSelected ? " selected" : "");
-      const codeLabel = item.kind === "tile" ? `字元 '${item.char}'` : (item.enemyType || (item.slot ? `#${item.slot}` : "Platform"));
-      const badgeTxt = item.kind === "tile" ? item.char : (item.kind === "platform" ? "═" : (item.kind === "collectible" ? "◆" : "👾"));
+      const codeLabel = item.kind === "tile" ? `字元 '${item.char}'` : (item.kind === "spawn" ? "SPAWN" : (item.enemyType || (item.slot ? `#${item.slot}` : "Platform")));
+      const badgeTxt = item.kind === "tile" ? item.char : (item.kind === "spawn" ? "🚩" : (item.kind === "platform" ? "═" : (item.kind === "collectible" ? "◆" : "👾")));
       btn.innerHTML = `
         <span class="swatch" style="background:${item.color}; color:${item.fg};">${badgeTxt}</span>
         <span class="tile-meta">
@@ -2250,15 +2587,22 @@
   }
 
   function syncMetaInputs() {
+    const rows = getRows();
+    state.config.totalRows = rows;
     document.getElementById("metaId").value = state.config.id;
     document.getElementById("metaName").value = state.config.name;
     document.getElementById("metaWorld").value = String(state.world);
     document.getElementById("metaTheme").value = state.config.theme;
     document.getElementById("metaTimeLimit").value = state.config.timeLimit;
     document.getElementById("metaCheckpoint").value = state.config.checkpointCol;
+    document.getElementById("metaSpawnCol").value = state.config.spawnCol ?? 2;
+    document.getElementById("metaSpawnCol").max = state.config.totalCols - 1;
+    document.getElementById("metaSpawnRow").value = state.config.spawnRow ?? 3;
+    document.getElementById("metaSpawnRow").max = rows - 1;
     document.getElementById("metaBossStage").checked = Boolean(state.config.isBossStage);
     document.getElementById("inputCols").value = state.config.totalCols;
-    document.getElementById("metaSummaryBadge").textContent = `${state.config.id} | ${state.config.theme}`;
+    document.getElementById("inputRows").value = rows;
+    document.getElementById("metaSummaryBadge").textContent = `${state.config.id} | ${state.config.theme} | ${rows}×${state.config.totalCols}`;
   }
 
   function saveAutoBackup() {
@@ -2272,9 +2616,10 @@
   }
 
   function onMapChanged(shouldBackup = true) {
+    const rows = getRows();
     document.getElementById("entityStats").textContent =
-      `敵人: ${state.enemySpawns.length} | 移動平台: ${state.platformSpawns.length} | 蒐集物: ${state.collectibles.length}/3`;
-    document.getElementById("metaSummaryBadge").textContent = `${state.config.id} | ${state.config.theme}`;
+      `起點: (${state.config.spawnCol}, ${state.config.spawnRow}) | 敵人: ${state.enemySpawns.length} | 移動平台: ${state.platformSpawns.length} | 蒐集物: ${state.collectibles.length}/3`;
+    document.getElementById("metaSummaryBadge").textContent = `${state.config.id} | ${state.config.theme} | ${rows}×${state.config.totalCols}`;
     runMapAudit();
     renderCanvas();
     if (shouldBackup) saveAutoBackup();
@@ -2282,6 +2627,8 @@
 
   document.querySelectorAll("[data-resize]").forEach(btn => btn.addEventListener("click", () => resizeMapCols(Number(btn.dataset.resize))));
   document.getElementById("btnApplyCols").addEventListener("click", () => resizeMapCols(Number(document.getElementById("inputCols").value)));
+  document.querySelectorAll("[data-resize-rows]").forEach(btn => btn.addEventListener("click", () => resizeMapRows(Number(btn.dataset.resizeRows))));
+  document.getElementById("btnApplyRows").addEventListener("click", () => resizeMapRows(Number(document.getElementById("inputRows").value)));
   document.getElementById("btnToggleMeta").addEventListener("click", () => document.getElementById("metaDrawer").classList.toggle("open"));
   document.getElementById("btnToggleTrace").addEventListener("click", () => document.getElementById("traceDrawer").classList.toggle("open"));
 
@@ -2291,6 +2638,22 @@
   document.getElementById("metaTheme").addEventListener("change", e => { state.config.theme = e.target.value; onMapChanged(); });
   document.getElementById("metaTimeLimit").addEventListener("change", e => { state.config.timeLimit = Number(e.target.value); onMapChanged(); });
   document.getElementById("metaCheckpoint").addEventListener("change", e => { state.config.checkpointCol = Number(e.target.value); onMapChanged(); });
+  document.getElementById("metaSpawnCol").addEventListener("change", e => {
+    pushHistory();
+    state.config.spawnCol = Math.max(0, Math.min(state.config.totalCols - 1, Number(e.target.value) || 0));
+    syncMetaInputs(); onMapChanged();
+  });
+  document.getElementById("metaSpawnRow").addEventListener("change", e => {
+    pushHistory();
+    state.config.spawnRow = Math.max(0, Math.min(getRows() - 1, Number(e.target.value) || 0));
+    syncMetaInputs(); onMapChanged();
+  });
+  document.getElementById("btnResetSpawnBottom").addEventListener("click", () => {
+    pushHistory();
+    state.config.spawnCol = String(state.config.id).includes("sub") ? 3 : 2;
+    state.config.spawnRow = Math.max(3, getRows() - 11);
+    syncMetaInputs(); onMapChanged();
+  });
   document.getElementById("metaBossStage").addEventListener("change", e => { state.config.isBossStage = e.target.checked; onMapChanged(); });
 
   document.getElementById("traceFile").addEventListener("change", e => {
@@ -2428,11 +2791,17 @@
     if (ui.auditIssues.length === 0) {
       body.innerHTML = `<div class="report-box ok"><strong style="color:var(--success);">✔ 恭喜！未偵測到任何結構或通行問題。</strong></div>`;
     } else {
-      body.innerHTML = `<ul class="issue-list">${ui.auditIssues.map((it, i) => `<li data-idx="${i}"><strong>[Col ${it.col}, Row ${it.row}]</strong> ${it.text}</li>`).join("")}</ul>`;
+      const tagMap = {
+        err: `<span class="issue-tag tag-err">錯誤</span>`,
+        warn: `<span class="issue-tag tag-warn">警告</span>`,
+        info: `<span class="issue-tag tag-info">提醒</span>`
+      };
+      body.innerHTML = `<ul class="issue-list">${ui.auditIssues.map((it, i) => `<li data-idx="${i}">${tagMap[it.severity || "warn"]}<strong>[Col ${it.col}, Row ${it.row}]</strong> ${it.text}</li>`).join("")}</ul>`;
       body.querySelectorAll("li").forEach(li => {
         li.onclick = () => {
           const item = ui.auditIssues[Number(li.dataset.idx)];
           viewport.scrollLeft = Math.max(0, item.col * TILE_PX * ui.zoom - viewport.clientWidth / 2);
+          viewport.scrollTop = Math.max(0, item.row * TILE_PX * ui.zoom - viewport.clientHeight / 2);
           document.getElementById("auditModal").classList.remove("open");
         };
       });
@@ -2468,7 +2837,7 @@
 
     if (ui.selectedEntity) {
       const sel = ui.selectedEntity;
-      if (e.key === "Delete" || e.key === "Backspace") {
+      if (sel.kind !== "spawn" && (e.key === "Delete" || e.key === "Backspace")) {
         e.preventDefault();
         document.getElementById("btnDeleteEntity").click();
         return;
@@ -2477,21 +2846,26 @@
       if (deltaMap[e.key]) {
         e.preventDefault();
         const [dc, dr] = deltaMap[e.key];
+        const rows = getRows();
         pushHistory();
-        if (sel.kind === "enemy") {
+        if (sel.kind === "spawn") {
+          state.config.spawnCol = Math.max(0, Math.min(state.config.totalCols - 1, state.config.spawnCol + dc));
+          state.config.spawnRow = Math.max(0, Math.min(rows - 1, state.config.spawnRow + dr));
+          syncMetaInputs();
+        } else if (sel.kind === "enemy") {
           const en = state.enemySpawns[sel.index];
           en.col = Math.max(0, Math.min(state.config.totalCols - 1, en.col + dc));
-          en.row = Math.max(0, Math.min(ROWS - 1, en.row + dr));
+          en.row = Math.max(0, Math.min(rows - 1, en.row + dr));
         } else if (sel.kind === "collectible") {
           const cItem = state.collectibles[sel.index];
           cItem.col = Math.max(0, Math.min(state.config.totalCols - 1, cItem.col + dc));
-          cItem.row = Math.max(0, Math.min(ROWS - 1, cItem.row + dr));
+          cItem.row = Math.max(0, Math.min(rows - 1, cItem.row + dr));
         } else if (sel.kind === "platform") {
           const pl = state.platformSpawns[sel.index];
           pl.x = Math.max(0, pl.x + dc * TILE_PX);
           pl.minX = Math.max(0, pl.minX + dc * TILE_PX);
           pl.maxX = Math.max(pl.minX, pl.maxX + dc * TILE_PX);
-          pl.y = Math.max(0, Math.min((ROWS - 1) * TILE_PX, pl.y + dr * TILE_PX));
+          pl.y = Math.max(0, Math.min((rows - 1) * TILE_PX, pl.y + dr * TILE_PX));
         }
         openInspector();
         onMapChanged();
@@ -2527,6 +2901,8 @@
         banner.classList.add("show");
         document.getElementById("btnRestoreBackup").onclick = () => {
           state = parsed.state;
+          if (state.config.spawnCol === undefined) state.config.spawnCol = 2;
+          if (state.config.spawnRow === undefined) state.config.spawnRow = Math.max(3, getRows() - 11);
           if (parsed.sourceArchive?.rawSource) {
             sourceArchive = parsed.sourceArchive;
             updateSourcePill();
