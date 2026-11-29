@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Starfire Odyssey 地圖編輯器 V3.5</title>
+<title>Starfire Odyssey 地圖編輯器 V3.6</title>
 <style>
   :root {
     --bg-dark: #11141c;
@@ -13,6 +13,7 @@
     --text: #eef2ff;
     --muted: #9aa5c4;
     --accent: #4cc9f0;
+    --secret: #f59e0b;
     --danger: #ef476f;
     --success: #06d6a0;
     --warn: #ffd166;
@@ -69,6 +70,7 @@
   input[type="text"], input[type="number"], textarea { user-select: text; cursor: text; }
   button:hover { border-color: var(--accent); }
   button.active { background: #1c4e66; border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.secret-active { background: #5c3a08; border-color: var(--secret); color: #fef3c7; font-weight: 700; box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45); }
   button.primary { background: #1f6feb; border-color: #388bfd; font-weight: 600; }
   button.success { background: #0d7a5f; border-color: #22c55e; font-weight: 600; }
   button.danger { background: #6b1d2f; border-color: var(--danger); }
@@ -86,6 +88,33 @@
   }
   .control-group { display: flex; align-items: center; gap: 4px; }
   .control-group label { color: var(--muted); font-size: 11.5px; }
+
+  .layer-switcher {
+    display: inline-flex;
+    background: #0d1018;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .layer-btn {
+    border: none;
+    background: transparent;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .layer-btn.active-main {
+    background: #1c4e66;
+    color: #fff;
+    font-weight: 700;
+  }
+  .layer-btn.active-secret {
+    background: #78350f;
+    color: #fde68a;
+    font-weight: 700;
+  }
 
   .drawer {
     display: none;
@@ -152,9 +181,11 @@
   .palette-tabs { display: flex; align-items: center; padding: 4px 10px 0 10px; gap: 5px; border-bottom: 1px solid var(--border); }
   .tab-btn { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: none; padding: 5px 10px; background: #161a26; color: var(--muted); }
   .tab-btn.active { background: var(--bg-panel-2); color: var(--accent); border-color: var(--border); }
+  .tab-btn.secret-tab.active { background: #3b230a; color: #fcd34d; border-color: #92400e; }
   .palette-items { padding: 7px 10px; display: flex; gap: 6px; overflow-x: auto; align-items: center; }
   .tile-btn { display: flex; align-items: center; gap: 6px; padding: 4px 8px; min-width: max-content; background: var(--bg-panel-2); border: 1px solid var(--border); border-radius: 6px; }
   .tile-btn.selected { border-color: var(--accent); background: #1d4459; box-shadow: 0 0 0 1px var(--accent); }
+  .tile-btn.secret-selected { border-color: var(--secret); background: #5c3a08; box-shadow: 0 0 0 1px var(--secret); }
   .swatch { width: 22px; height: 22px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; border: 1px solid rgba(255,255,255,0.25); }
   .tile-meta { display: flex; flex-direction: column; text-align: left; }
   .tile-name { font-size: 12px; font-weight: 600; }
@@ -238,10 +269,10 @@
   </div>
 </div>
 
-<!-- 頂部單排主工具列（保留 V3.3 完整版面） -->
+<!-- 頂部單排主工具列 -->
 <div class="topbar">
   <span class="brand">STARFIRE ODYSSEY 編輯器</span>
-  <span class="badge">V3.5</span>
+  <span class="badge">V3.6 雙圖層</span>
   <span class="source-pill" id="sourceFilePill">已連結原始主檔</span>
   <div class="sep"></div>
 
@@ -277,7 +308,7 @@
   <button class="success" id="btnOpenExport">📤 匯出 / 合併覆蓋檔</button>
 </div>
 
-<!-- 折疊式關卡設定抽屜（新增玩家起點 spawnCol / spawnRow 設定） -->
+<!-- 折疊式關卡設定抽屜 -->
 <div class="drawer" id="metaDrawer">
   <div class="control-group"><label>關卡 ID:</label><input type="text" id="metaId" value="2-1" style="width:72px;" /></div>
   <div class="control-group"><label>名稱:</label><input type="text" id="metaName" value="黃沙綠洲" style="width:120px;" /></div>
@@ -327,8 +358,16 @@
   <button id="btnClearTrace" class="danger">清除</button>
 </div>
 
-<!-- 次級繪圖與選取工具列 -->
+<!-- 次級繪圖、圖層切換與選取工具列 -->
 <div class="subbar">
+  <div class="layer-switcher" title="快捷鍵 L 切換目前編輯圖層">
+    <button class="layer-btn active-main" id="btnLayerMain" data-layer="main">🧱 第二層：主地形</button>
+    <button class="layer-btn" id="btnLayerSecret" data-layer="secret">🟫 第一層：假牆 (X)</button>
+  </div>
+  <button id="btnToggleXray" class="active" title="快捷鍵 T：切換假牆半透明 X 光檢視模式，方便查看密室內部寶物">👁 X光透視</button>
+
+  <div class="sep"></div>
+
   <div class="control-group">
     <button class="tool-btn active" data-tool="brush" title="快捷鍵 B">🖌 畫筆</button>
     <button class="tool-btn" data-tool="rect" title="快捷鍵 R">▭ 矩形填充</button>
@@ -404,7 +443,8 @@
     <button class="tab-btn" data-tab="gimmick">🚩 水管、機關與終點</button>
     <button class="tab-btn" data-tab="entity">👾 敵人與移動平台</button>
     <button class="tab-btn" data-tab="collectible">💎 蒐集物 (最多3顆)</button>
-    <span style="margin-left:auto; font-size:11px; color:var(--muted);">技巧：<b>雙擊</b>敵人/平台/玩家起點可編輯屬性｜<b>M</b> 框選 + <b>Ctrl+C / Ctrl+V</b> 複製貼上區塊</span>
+    <button class="tab-btn secret-tab" data-tab="secret">🟫 第一層：假牆密室 (X)</button>
+    <span style="margin-left:auto; font-size:11px; color:var(--muted);">技巧：<b>L</b> 切換假牆層/主地形｜<b>T</b> 開關 X光透視｜<b>M</b> 框選可同時複製雙圖層</span>
   </div>
   <div class="palette-items" id="paletteContainer"></div>
 </div>
@@ -412,7 +452,7 @@
 <!-- 底部狀態列 -->
 <div class="statusbar">
   <div id="cursorInfo">座標: Col 0, Row 0 (X: 0px, Y: 0px) | 尺寸: 15 × 245</div>
-  <div id="entityStats">起點: (2, 3) | 敵人: 0 | 移動平台: 0 | 蒐集物: 0/3</div>
+  <div id="entityStats">起點: (2, 3) | 假牆: 0 格 | 敵人: 0 | 移動平台: 0 | 蒐集物: 0/3</div>
   <div id="auditPill" class="status-pill status-ok">✔ 地圖體檢正常（點擊檢視）</div>
 </div>
 
@@ -420,14 +460,14 @@
 <div class="modal-backdrop" id="importModal">
   <div class="modal">
     <div class="modal-header">
-      <span>📥 安全匯入關卡資料（支援任意列數高度、玩家起點與完整主檔案合併）</span>
+      <span>📥 安全匯入關卡資料（支援雙圖層 secretWallMap、任意高度與完整主檔合併）</span>
       <button id="btnCloseImport">✕</button>
     </div>
     <div class="modal-body">
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <button id="btnUploadFile">📂 從本機選擇 .js / .json 檔案</button>
         <input type="file" id="importFileInput" accept=".js,.json,.txt" style="display:none;" />
-        <span style="color:var(--muted); font-size:12px;">支援 <code>world_maps.js</code>、<code>maps_world1.js</code>、<code>LEVEL_DATA</code> 物件（含 15 列以上高空地圖）與專案 JSON。</span>
+        <span style="color:var(--muted); font-size:12px;">支援 <code>world_maps.js</code>、<code>maps_world1.js</code>、含 <code>secretWallMap</code> 的關卡物件與專案 JSON。</span>
       </div>
 
       <textarea class="code-box" id="importTextarea" placeholder="在此貼上程式碼（或直接把 world_maps.js / maps_world1.js 檔案拖曳到網頁視窗中）..."></textarea>
@@ -457,7 +497,7 @@
 <div class="modal-backdrop" id="exportModal">
   <div class="modal">
     <div class="modal-header">
-      <span>📤 無損匯出 / 一鍵合併完整可覆蓋檔案</span>
+      <span>📤 無損匯出 / 一鍵合併完整可覆蓋檔案（自動包含雙圖層 secretWallMap）</span>
       <button id="btnCloseExport">✕</button>
     </div>
     <div class="modal-body">
@@ -465,10 +505,11 @@
         <label>匯出模式：</label>
         <select id="exportFormatSelect">
           <option value="merge_full_file">⭐ 一鍵合併並匯出完整檔案（可直接取代舊的 world_maps.js / maps_world1.js）</option>
-          <option value="js_level_obj">JS 單關完整物件（LEVEL_DATA_X_X，含 spawnCol / spawnRow）</option>
-          <option value="js_custom_vars">JS 獨立變數段落（customMapStrings + Spawns）</option>
-          <option value="js_map_only">純 mapStrings 字串陣列（MAP_1_X）</option>
-          <option value="json_project">編輯器完整專案 JSON（含無損備份）</option>
+          <option value="js_enemies_only">👾 僅匯出關卡敵人陣列（LEVEL_ENEMIES["關卡ID"]）</option>
+          <option value="js_level_obj">JS 單關完整物件（LEVEL_DATA_X_X，含 secretWallMap）</option>
+          <option value="js_custom_vars">JS 獨立變數段落（customMapStrings + customSecretWallMap）</option>
+          <option value="js_map_only">純 mapStrings + secretWallMap 字串陣列</option>
+          <option value="json_project">編輯器完整專案 JSON（含無損雙圖層備份）</option>
         </select>
         <button class="primary" id="btnCopyExport">📋 複製全部程式碼</button>
         <button class="success" id="btnDownloadExport">💾 下載覆蓋檔案</button>
@@ -509,12 +550,12 @@
   const TILE_PX = 40;
   const RULER_LEFT = 36;
   const RULER_TOP = 24;
-  const STORAGE_KEY = "starfire_odyssey_editor_v3_autosave";
+  const STORAGE_KEY = "starfire_odyssey_editor_v36_autosave";
 
   const VALID_TILE_CHARS = new Set([
-    " ", "G", "S", "B", "=", "T", "D", "Q", "V", "K", "L", "W", "E",
-    "P", "p", "u", "H", "A", "R", "r", "O", "?", "M", "*", "I", "t", "|", "F", "C"
-  ]);
+  " ", "G", "S", "B", "=", "T", "D", "Q", "V", "K", "L", "W", "E",
+  "P", "p", "u", "H", "A", "R", "r", "O", "?", "M", "*", "I", "t", "|", "F", "C", "Z"
+]);
 
   const TILE_CATALOG = {
     terrain: [
@@ -556,9 +597,11 @@
       { kind: "platform", name: "水平移動平台 (3格寬)", color: "#e07a5f", fg: "#fff" }
     ],
     collectible: [
-      { kind: "collectible", slot: 1, name: "第 1 顆特殊蒐集物", color: "#38bdf8", fg: "#082f49" },
-      { kind: "collectible", slot: 2, name: "第 2 顆特殊蒐集物", color: "#818cf8", fg: "#1e1b4b" },
-      { kind: "collectible", slot: 3, name: "第 3 顆特殊蒐集物", color: "#f472b6", fg: "#500724" }
+  { kind: "tile", char: "Z", name: "星星大金幣 (2×2 左上角基準)", color: "#fbbf24", fg: "#78350f" }
+],
+    secret: [
+      { kind: "secret_tile", char: "X", name: "前景可穿越假牆 (X)", color: "#d97706", fg: "#fffbeb" },
+      { kind: "secret_tile", char: " ", name: "清除假牆 (恢復空氣)", color: "#334155", fg: "#cbd5e1" }
     ]
   };
 
@@ -578,6 +621,7 @@
     },
     extraFields: {},
     grid: [],
+    secretGrid: [],
     enemySpawns: [],
     platformSpawns: [],
     collectibles: []
@@ -587,7 +631,35 @@
     return (state.grid && state.grid.length > 0) ? state.grid.length : (state.config.totalRows || 15);
   }
 
-  // 保存匯入時的原始主檔案原始碼，供「一鍵合併完整檔案」使用
+  function ensureSecretGridSync() {
+    const rows = getRows();
+    const cols = state.config.totalCols;
+    if (!Array.isArray(state.secretGrid) || state.secretGrid.length !== rows) {
+      state.secretGrid = Array.from({ length: rows }, (_, r) => {
+        const oldRow = Array.isArray(state.secretGrid?.[r]) ? state.secretGrid[r] : [];
+        return Array.from({ length: cols }, (__, c) => (oldRow[c] === "X" ? "X" : " "));
+      });
+      return;
+    }
+    for (let r = 0; r < rows; r++) {
+      if (!Array.isArray(state.secretGrid[r]) || state.secretGrid[r].length !== cols) {
+        const oldRow = Array.isArray(state.secretGrid[r]) ? state.secretGrid[r] : [];
+        state.secretGrid[r] = Array.from({ length: cols }, (__, c) => (oldRow[c] === "X" ? "X" : " "));
+      }
+    }
+  }
+
+  function countSecretTiles() {
+    ensureSecretGridSync();
+    let count = 0;
+    for (let r = 0; r < state.secretGrid.length; r++) {
+      for (let c = 0; c < state.secretGrid[r].length; c++) {
+        if (state.secretGrid[r][c] === "X") count++;
+      }
+    }
+    return count;
+  }
+
   let sourceArchive = {
     fileType: null, // "world2" | "world1" | null
     fileName: "",
@@ -595,9 +667,13 @@
   };
 
   let ui = {
+    activeLayer: "main", // "main" | "secret"
+    secretXray: true,
     tool: "brush",
     activeTab: "terrain",
     brushItem: TILE_CATALOG.terrain[0],
+    lastMainBrushItem: TILE_CATALOG.terrain[0],
+    lastSecretBrushItem: TILE_CATALOG.secret[0],
     zoom: 0.85,
     hoverCol: -1,
     hoverRow: -1,
@@ -627,6 +703,7 @@
 
   function cloneState(s) { return JSON.parse(JSON.stringify(s)); }
   function pushHistory() {
+    ensureSecretGridSync();
     undoStack.push(cloneState(state));
     if (undoStack.length > MAX_HISTORY) undoStack.shift();
     redoStack.length = 0;
@@ -636,6 +713,7 @@
     if (!undoStack.length) return;
     redoStack.push(cloneState(state));
     state = undoStack.pop();
+    ensureSecretGridSync();
     ui.selectedEntity = null;
     closeInspector();
     syncMetaInputs();
@@ -646,6 +724,7 @@
     if (!redoStack.length) return;
     undoStack.push(cloneState(state));
     state = redoStack.pop();
+    ensureSecretGridSync();
     ui.selectedEntity = null;
     closeInspector();
     syncMetaInputs();
@@ -659,6 +738,10 @@
 
   function createBlankGrid(cols, rows = 15) {
     return Array.from({ length: rows }, (_, r) => new Array(cols).fill(r >= rows - 2 ? "G" : " "));
+  }
+
+  function createBlankSecretGrid(cols, rows = 15) {
+    return Array.from({ length: rows }, () => new Array(cols).fill(" "));
   }
 
   function initDefaultMap() {
@@ -677,6 +760,7 @@
     };
     state.extraFields = {};
     state.grid = createBlankGrid(245, 15);
+    state.secretGrid = createBlankSecretGrid(245, 15);
     state.enemySpawns = [];
     state.platformSpawns = [];
     state.collectibles = [];
@@ -692,6 +776,32 @@
     } else {
       pill.classList.remove("show");
     }
+  }
+
+  function setActiveLayer(layerName) {
+    ui.activeLayer = layerName;
+    const btnMain = document.getElementById("btnLayerMain");
+    const btnSec = document.getElementById("btnLayerSecret");
+    btnMain.className = "layer-btn" + (layerName === "main" ? " active-main" : "");
+    btnSec.className = "layer-btn" + (layerName === "secret" ? " active-secret" : "");
+
+    if (layerName === "secret") {
+      if (ui.brushItem && ui.brushItem.kind !== "secret_tile") {
+        ui.lastMainBrushItem = ui.brushItem;
+      }
+      ui.brushItem = ui.lastSecretBrushItem || TILE_CATALOG.secret[0];
+      ui.activeTab = "secret";
+    } else {
+      if (ui.brushItem && ui.brushItem.kind === "secret_tile") {
+        ui.lastSecretBrushItem = ui.brushItem;
+      }
+      ui.brushItem = ui.lastMainBrushItem || TILE_CATALOG.terrain[0];
+      if (ui.activeTab === "secret") ui.activeTab = "terrain";
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === ui.activeTab));
+    renderPalette();
+    renderCanvas();
   }
 
   // =========================================================================
@@ -866,6 +976,7 @@
     const unknownTiles = new Set();
     const extraFields = {};
     let mapStrings = null;
+    let rawSecretStrings = null;
     let config = {
       id: state.config.id,
       name: state.config.name,
@@ -890,6 +1001,7 @@
     } else if (rawObj && typeof rawObj === "object") {
       if (!Array.isArray(rawObj.mapStrings)) throw new Error("物件中找不到有效的 mapStrings 陣列");
       mapStrings = rawObj.mapStrings;
+      if (Array.isArray(rawObj.secretWallMap)) rawSecretStrings = rawObj.secretWallMap;
       if (rawObj.config && typeof rawObj.config === "object") {
         const knownCfgKeys = new Set(["id", "name", "totalRows", "totalCols", "checkpointCol", "spawnCol", "spawnRow", "isBossStage", "theme", "timeLimit"]);
         config = { ...config, ...rawObj.config };
@@ -903,7 +1015,7 @@
       if (rawObj.spawnCol !== undefined) config.spawnCol = Number(rawObj.spawnCol);
       if (rawObj.spawnRow !== undefined) config.spawnRow = Number(rawObj.spawnRow);
 
-      const knownTopKeys = new Set(["config", "mapStrings", "enemySpawns", "platformSpawns", "collectibles", "levelId", "levelName", "theme", "timeLimit", "extraFields", "spawnCol", "spawnRow"]);
+      const knownTopKeys = new Set(["config", "mapStrings", "secretWallMap", "enemySpawns", "platformSpawns", "collectibles", "levelId", "levelName", "theme", "timeLimit", "extraFields", "spawnCol", "spawnRow"]);
       for (const [k, v] of Object.entries(rawObj)) if (!knownTopKeys.has(k)) extraFields[k] = v;
       if (rawObj.extraFields && typeof rawObj.extraFields === "object") Object.assign(extraFields, rawObj.extraFields);
 
@@ -926,13 +1038,15 @@
       }
     } else throw new Error("無法識別的資料結構");
 
-    // 支援動態列數（15 ~ 50 列）：若不足 15 列則在上方補天空至 15 列
     let targetRows = Math.max(MIN_ROWS, Math.min(MAX_ROWS, mapStrings.length));
     let paddedStrings = [...mapStrings];
+    let paddedSecretStrings = rawSecretStrings ? [...rawSecretStrings] : [];
+
     if (mapStrings.length < MIN_ROWS) {
       const padCount = MIN_ROWS - mapStrings.length;
       warnings.push(`原始列數為 ${mapStrings.length} 列，已在上方自動補齊 ${padCount} 列天空至 ${MIN_ROWS} 列`);
       paddedStrings = Array(padCount).fill("").concat(paddedStrings);
+      if (rawSecretStrings) paddedSecretStrings = Array(padCount).fill("").concat(paddedSecretStrings);
     } else if (mapStrings.length > MIN_ROWS) {
       warnings.push(`偵測到高空擴充地圖（共 ${targetRows} 列 / ${targetRows * TILE_PX}px），已完整保留所有高度！`);
     }
@@ -941,7 +1055,6 @@
     config.totalRows = targetRows;
     config.totalCols = maxCols;
 
-    // 預設起點自動對齊底部地板上方（秘室預設 Col 3，一般關卡預設 Col 2）
     const isSub = String(config.id).toLowerCase().includes("sub");
     if (rawObj && rawObj.spawnCol === undefined && (!rawObj.config || rawObj.config.spawnCol === undefined)) {
       config.spawnCol = isSub ? 3 : 2;
@@ -953,26 +1066,44 @@
     config.spawnRow = Math.max(0, Math.min(targetRows - 1, Number(config.spawnRow) || 0));
 
     const grid = [];
+    const secretGrid = [];
+    let secretCount = 0;
+
     for (let r = 0; r < targetRows; r++) {
       const rawLine = String(paddedStrings[r] || "");
+      const rawSecLine = String(paddedSecretStrings[r] || "");
       if (rawLine.length !== maxCols && warnings.length < 6) warnings.push(`第 ${r} 列長度為 ${rawLine.length}，已自動補齊空白至 ${maxCols} 格`);
       const padded = rawLine.padEnd(maxCols, " ").slice(0, maxCols);
+      const secPadded = rawSecLine.padEnd(maxCols, " ").slice(0, maxCols);
       const rowArr = [];
+      const secRowArr = [];
       for (let c = 0; c < maxCols; c++) {
         const ch = padded[c];
-        if (!VALID_TILE_CHARS.has(ch)) unknownTiles.add(ch);
-        rowArr.push(ch);
+        // 若舊資料裡有人把 'X' 誤寫進 mapStrings，自動遷移至第一層 secretGrid 並還原第二層為空氣
+        if (ch === "X") {
+          rowArr.push(" ");
+          secRowArr.push("X");
+          secretCount++;
+        } else {
+          if (!VALID_TILE_CHARS.has(ch)) unknownTiles.add(ch);
+          rowArr.push(ch);
+          const sch = secPadded[c] === "X" ? "X" : " ";
+          if (sch === "X") secretCount++;
+          secRowArr.push(sch);
+        }
       }
       grid.push(rowArr);
+      secretGrid.push(secRowArr);
     }
+    if (secretCount > 0) warnings.push(`已載入雙圖層第一層假牆資料（共 ${secretCount} 格 'X'），可按 L 鍵切換圖層編輯！`);
     if (unknownTiles.size > 0) warnings.push(`發現特殊字元：[${Array.from(unknownTiles).join(", ")}]（已原樣保留不刪除）`);
     if (String(config.id).startsWith("1-") || String(config.id).startsWith("MAP_1")) detectedWorld = 1;
 
-    return { normalized: { world: detectedWorld, config, extraFields, grid, enemySpawns, platformSpawns, collectibles }, warnings, sourceLabel };
+    return { normalized: { world: detectedWorld, config, extraFields, grid, secretGrid, enemySpawns, platformSpawns, collectibles }, warnings, sourceLabel };
   }
 
   // =========================================================================
-  // 匯入與「一鍵合併完整檔案」匯出引擎
+  // 匯入與「一鍵合併完整檔案」匯出引擎（含 secretWallMap）
   // =========================================================================
   let pendingImport = null;
   let pendingArchive = null;
@@ -1000,18 +1131,21 @@
 
     const cfg = pendingImport.config;
     const rowsCount = pendingImport.grid.length;
+    let secCount = 0;
+    pendingImport.secretGrid.forEach(r => r.forEach(ch => { if (ch === "X") secCount++; }));
+
     const archiveNote = pendingArchive
       ? `<br/><span style="color:var(--accent);">🔗 已偵測並快取完整主檔（${pendingArchive.fileName}），編輯完成後可直接一鍵合併並下載覆蓋原檔！</span>`
       : "";
     summaryEl.innerHTML = `
       <strong style="color:var(--success);">✔ 解析成功（尚未寫入畫布，原畫布資料安全保留）</strong><br/>
       來源：<b>${result.sourceLabel}</b> ｜ 關卡：<b>${cfg.id} ${cfg.name}</b> ｜ 尺寸：<b>${rowsCount} × ${cfg.totalCols}</b> ｜ 起點：<b>(${cfg.spawnCol}, ${cfg.spawnRow})</b><br/>
-      實體：敵人 <b>${pendingImport.enemySpawns.length}</b> 隻、移動平台 <b>${pendingImport.platformSpawns.length}</b> 座、蒐集物 <b>${pendingImport.collectibles.length}</b> 顆
+      雙圖層與實體：假牆 <b>${secCount}</b> 格、敵人 <b>${pendingImport.enemySpawns.length}</b> 隻、移動平台 <b>${pendingImport.platformSpawns.length}</b> 座、蒐集物 <b>${pendingImport.collectibles.length}</b> 顆
       ${archiveNote}
     `;
     detailsEl.innerHTML = result.warnings.length > 0
       ? `<span style="color:var(--warn);">⚠ 提示：</span><ul style="margin:4px 0 0 18px;">${result.warnings.map(w => `<li>${w}</li>`).join("")}</ul>`
-      : `<span style="color:var(--success);">✔ ${rowsCount} 列 × ${cfg.totalCols} 欄完整還原，所有地板、起點、敵人與移動平台均已就緒。</span>`;
+      : `<span style="color:var(--success);">✔ ${rowsCount} 列 × ${cfg.totalCols} 欄完整還原，所有地板、起點、假牆層、敵人與移動平台均已就緒。</span>`;
 
     const mc = document.getElementById("previewMiniCanvas");
     const mctx = mc.getContext("2d");
@@ -1022,9 +1156,14 @@
     for (let r = 0; r < rowsCount; r++) {
       for (let c = 0; c < cfg.totalCols; c++) {
         const ch = pendingImport.grid[r][c];
-        if (ch === " ") continue;
-        mctx.fillStyle = getTileBaseColor(ch);
-        mctx.fillRect(c * cellW, r * cellH, Math.max(1.5, cellW), Math.max(1.5, cellH));
+        if (ch !== " ") {
+          mctx.fillStyle = getTileBaseColor(ch);
+          mctx.fillRect(c * cellW, r * cellH, Math.max(1.5, cellW), Math.max(1.5, cellH));
+        }
+        if (pendingImport.secretGrid[r][c] === "X") {
+          mctx.fillStyle = "rgba(245, 158, 11, 0.78)";
+          mctx.fillRect(c * cellW, r * cellH, Math.max(1.5, cellW), Math.max(1.5, cellH));
+        }
       }
     }
     mctx.fillStyle = "#22c55e";
@@ -1081,17 +1220,26 @@
         if (named.customMapStrings) {
           renderImportPreview(normalizeAndValidatePayload({
             mapStrings: named.customMapStrings,
+            secretWallMap: named.customSecretWallMap || undefined,
             enemySpawns: named.customEnemySpawns || [],
             platformSpawns: named.customPlatformSpawns || [],
             collectibles: named.customCollectibles || []
-          }, "複合變數段落 (customMapStrings)"));
+          }, "複合變數段落 (customMapStrings + customSecretWallMap)"));
           return;
         }
         const mapCandidates = {};
         for (const k of keys) {
           const val = named[k];
-          if (Array.isArray(val) && val.length > 0 && typeof val[0] === "string") mapCandidates[`${k} (${val.length}×${val[0].length})`] = val;
-          else if (val && typeof val === "object" && Array.isArray(val.mapStrings)) mapCandidates[k] = val;
+          if (Array.isArray(val) && val.length > 0 && typeof val[0] === "string") {
+            const secKey = k.replace(/^MAP_/, "SECRET_");
+            if (Array.isArray(named[secKey])) {
+              mapCandidates[`${k} (${val.length}×${val[0].length})`] = { mapStrings: val, secretWallMap: named[secKey] };
+            } else {
+              mapCandidates[`${k} (${val.length}×${val[0].length})`] = val;
+            }
+          } else if (val && typeof val === "object" && Array.isArray(val.mapStrings)) {
+            mapCandidates[k] = val;
+          }
         }
         const candNames = Object.keys(mapCandidates);
         if (candNames.length > 0) {
@@ -1118,6 +1266,7 @@
     if (!pendingImport) return;
     pushHistory();
     state = cloneState(pendingImport);
+    ensureSecretGridSync();
     if (pendingArchive) {
       sourceArchive = { ...pendingArchive };
       updateSourcePill();
@@ -1147,9 +1296,12 @@
     reader.readAsText(file, "UTF-8");
   });
 
-  // 核心合併引擎：把目前編輯的關卡注入原始 world_maps.js 或 maps_world1.js（含 spawnCol / spawnRow）
+  // 核心合併引擎：把目前編輯的關卡（含雙圖層 secretWallMap）注入原始 world_maps.js 或 maps_world1.js
   function buildMergedCompleteFile() {
+    ensureSecretGridSync();
     const mapStrings = state.grid.map(row => row.join(""));
+    const secretStrings = state.secretGrid.map(row => row.join(""));
+    const hasSecretTiles = countSecretTiles() > 0;
     const rowsCount = getRows();
     const cfgOut = {
       ...state.config,
@@ -1166,6 +1318,7 @@
       enemySpawns: state.enemySpawns,
       platformSpawns: state.platformSpawns
     };
+    if (hasSecretTiles) levelPayload.secretWallMap = secretStrings;
     if (state.collectibles.length > 0) levelPayload.collectibles = state.collectibles;
     if (Object.keys(state.extraFields).length > 0) levelPayload.extraFields = state.extraFields;
 
@@ -1177,6 +1330,7 @@
       baseCode = baseCode.replace(/\/\* === EDITOR_OVERRIDE_START:[\s\S]*?=== EDITOR_OVERRIDE_END === \*\/\n?/g, "");
 
       const overrideJson = JSON.stringify(levelPayload, null, 2);
+      const secNote = hasSecretTiles ? `，含第一層假牆 ${countSecretTiles()} 格` : "";
 
       // 子地圖：2-1 地下秘室
       if (stageId === "2-1-sub" || stageId.includes("sub")) {
@@ -1191,7 +1345,7 @@
         return {
           ok: true,
           downloadName: sourceArchive.fileName || "world_maps.js",
-          message: `✔ 已將編輯後的「${stageId} ${state.config.name}」（${rowsCount}×${state.config.totalCols}，起點 (${cfgOut.spawnCol},${cfgOut.spawnRow})）無損合併進完整 ${sourceArchive.fileName}，可直接下載並覆蓋舊檔！`,
+          message: `✔ 已將編輯後的「${stageId} ${state.config.name}」（${rowsCount}×${state.config.totalCols}，起點 (${cfgOut.spawnCol},${cfgOut.spawnRow})${secNote}）無損合併進完整 ${sourceArchive.fileName}，可直接下載並覆蓋舊檔！`,
           code: headerBlock + patched
         };
       }
@@ -1209,7 +1363,7 @@
         return {
           ok: true,
           downloadName: sourceArchive.fileName || "world_maps.js",
-          message: `✔ 已將編輯後的「${stageId} ${state.config.name}」無損合併進完整 ${sourceArchive.fileName}，可直接下載並覆蓋舊檔！`,
+          message: `✔ 已將編輯後的「${stageId} ${state.config.name}」${secNote}無損合併進完整 ${sourceArchive.fileName}，可直接下載並覆蓋舊檔！`,
           code: headerBlock + patched
         };
       }
@@ -1235,7 +1389,7 @@
       return {
         ok: true,
         downloadName: sourceArchive.fileName || "world_maps.js",
-        message: `✔ 已將編輯後的「2-${lvlNum} ${state.config.name}」（${rowsCount}×${state.config.totalCols}，起點 (${cfgOut.spawnCol},${cfgOut.spawnRow})）無損合併進完整 ${sourceArchive.fileName}（其餘關卡 100% 保留），可直接下載並覆蓋舊檔！`,
+        message: `✔ 已將編輯後的「2-${lvlNum} ${state.config.name}」（${rowsCount}×${state.config.totalCols}，起點 (${cfgOut.spawnCol},${cfgOut.spawnRow})${secNote}）無損合併進完整 ${sourceArchive.fileName}（其餘關卡 100% 保留），可直接下載並覆蓋舊檔！`,
         code: headerBlock + patched
       };
     }
@@ -1243,19 +1397,33 @@
     // 情況 B：已連結原始 maps_world1.js
     if (sourceArchive.fileType === "world1" && sourceArchive.rawSource) {
       let baseCode = sourceArchive.rawSource;
-      const varName = "MAP_" + String(state.config.id).replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
+      const idSlug = String(state.config.id).replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
+      const varName = "MAP_" + idSlug;
+      const secVarName = "SECRET_" + idSlug;
       const newArrayStr = `[\n${mapStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n]`;
+      const newSecArrayStr = `[\n${secretStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n]`;
       const declRegex = new RegExp(`(\\b(?:const|let|var)\\s+${varName}\\s*=\\s*)\\[`);
       const m = declRegex.exec(baseCode);
 
       if (m) {
         const bracketOpenIdx = m.index + m[0].length - 1;
         const oldArrayBlock = extractBalancedBlock(baseCode, bracketOpenIdx, "[", "]");
-        const merged = baseCode.slice(0, bracketOpenIdx) + newArrayStr + baseCode.slice(bracketOpenIdx + oldArrayBlock.length);
+        let merged = baseCode.slice(0, bracketOpenIdx) + newArrayStr + baseCode.slice(bracketOpenIdx + oldArrayBlock.length);
+
+        const secDeclRegex = new RegExp(`(\\b(?:const|let|var)\\s+${secVarName}\\s*=\\s*)\\[`);
+        const sm = secDeclRegex.exec(merged);
+        if (sm) {
+          const sOpenIdx = sm.index + sm[0].length - 1;
+          const oldSecBlock = extractBalancedBlock(merged, sOpenIdx, "[", "]");
+          merged = merged.slice(0, sOpenIdx) + newSecArrayStr + merged.slice(sOpenIdx + oldSecBlock.length);
+        } else if (hasSecretTiles) {
+          merged += `\n\nconst ${secVarName} = ${newSecArrayStr};\n`;
+        }
+
         return {
           ok: true,
           downloadName: sourceArchive.fileName || "maps_world1.js",
-          message: `✔ 已在完整 ${sourceArchive.fileName} 中精準替換 ${varName}（${rowsCount} 列 × ${state.config.totalCols} 欄），可直接下載並覆蓋舊檔！`,
+          message: `✔ 已在完整 ${sourceArchive.fileName} 中精準替換 ${varName}${hasSecretTiles ? ` 與 ${secVarName}` : ""}（${rowsCount} 列 × ${state.config.totalCols} 欄），可直接下載並覆蓋舊檔！`,
           code: merged
         };
       }
@@ -1274,7 +1442,10 @@
     if (format === "merge_full_file") {
       return buildMergedCompleteFile().code;
     }
+    ensureSecretGridSync();
     const mapStrings = state.grid.map(row => row.join(""));
+    const secretStrings = state.secretGrid.map(row => row.join(""));
+    const hasSecretTiles = countSecretTiles() > 0;
     const rowsCount = getRows();
     const cfgOut = {
       ...state.config,
@@ -1283,13 +1454,29 @@
       spawnCol: state.config.spawnCol,
       spawnRow: state.config.spawnRow
     };
+    if (format === "js_enemies_only") {
+      const stageKey = String(state.config.id || "1-1").trim();
+      const enemyList = state.enemySpawns.map(e => ({
+        type: e.type,
+        col: Number(e.col) || 0,
+        row: Number(e.row) || 0
+      }));
+      return `LEVEL_ENEMIES["${stageKey}"] = ${JSON.stringify(enemyList, null, 2)};\n`;
+    }
     if (format === "js_map_only") {
-      const varName = "MAP_" + String(state.config.id).replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
-      return `const ${varName} = [\n${mapStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n];\n`;
+      const idSlug = String(state.config.id).replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
+      let out = `const MAP_${idSlug} = [\n${mapStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n];\n`;
+      if (hasSecretTiles) {
+        out += `\nconst SECRET_${idSlug} = [\n${secretStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n];\n`;
+      }
+      return out;
     }
     if (format === "js_custom_vars") {
       let out = `const customSpawn = { spawnCol: ${cfgOut.spawnCol}, spawnRow: ${cfgOut.spawnRow} };\n\n`;
       out += `const customMapStrings = [\n${mapStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n];\n\n`;
+      if (hasSecretTiles) {
+        out += `const customSecretWallMap = [\n${secretStrings.map(s => "  " + JSON.stringify(s)).join(",\n")}\n];\n\n`;
+      }
       out += `const customEnemySpawns = ${JSON.stringify(state.enemySpawns, null, 2)};\n\n`;
       out += `const customPlatformSpawns = ${JSON.stringify(state.platformSpawns, null, 2)};\n`;
       if (state.collectibles.length > 0) out += `\nconst customCollectibles = ${JSON.stringify(state.collectibles, null, 2)};\n`;
@@ -1303,6 +1490,7 @@
       enemySpawns: state.enemySpawns,
       platformSpawns: state.platformSpawns
     };
+    if (hasSecretTiles) payload.secretWallMap = secretStrings;
     if (state.collectibles.length > 0) payload.collectibles = state.collectibles;
     if (Object.keys(state.extraFields).length > 0) payload.extraFields = state.extraFields;
     if (format === "json_project") return JSON.stringify(payload, null, 2);
@@ -1312,6 +1500,7 @@
       `  spawnRow: ${cfgOut.spawnRow},\n` +
       `  config: ${JSON.stringify(cfgOut, null, 2).replace(/\n/g, "\n  ")},\n` +
       `  mapStrings: [\n${mapStrings.map(s => "    " + JSON.stringify(s)).join(",\n")}\n  ],\n` +
+      (hasSecretTiles ? `  secretWallMap: [\n${secretStrings.map(s => "    " + JSON.stringify(s)).join(",\n")}\n  ],\n` : "") +
       `  enemySpawns: ${JSON.stringify(state.enemySpawns, null, 2).replace(/\n/g, "\n  ")},\n` +
       `  platformSpawns: ${JSON.stringify(state.platformSpawns, null, 2).replace(/\n/g, "\n  ")}` +
       (state.collectibles.length > 0 ? `,\n  collectibles: ${JSON.stringify(state.collectibles, null, 2).replace(/\n/g, "\n  ")}` : "") +
@@ -1320,7 +1509,7 @@
   }
 
   // =========================================================================
-  // 地圖體檢儀（含 V3.4/V3.5 玩家起點安全檢查 + 秘室檢查點提醒 + 高空地圖提示）
+  // 地圖體檢儀（含假牆密室防卡死檢查）
   // =========================================================================
   function isSolidChar(ch) {
     return ch !== " " && ch !== "I" && ch !== "A" && ch !== "L" && ch !== "F" &&
@@ -1329,6 +1518,7 @@
   }
 
   function runMapAudit() {
+    ensureSecretGridSync();
     const issues = [];
     const rows = getRows();
     const cols = state.config.totalCols;
@@ -1359,6 +1549,25 @@
       }
     }
 
+    // 0.5 雙圖層假牆 ('X') 與第二層實心方塊重疊檢查
+    let overlapSamples = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (state.secretGrid[r][c] === "X" && isSolidChar(state.grid[r][c])) {
+          overlapSamples.push({ r, c, ch: state.grid[r][c] });
+        }
+      }
+    }
+    if (overlapSamples.length > 0) {
+      const first = overlapSamples[0];
+      issues.push({
+        severity: "warn",
+        col: first.c,
+        row: first.r,
+        text: `第一層假牆 'X' 與第二層實心方塊重疊（共 ${overlapSamples.length} 格，首處於 [${first.c}, ${first.r}] 的 '${first.ch}'）：玩家走進假牆時該格仍會產生實體碰撞，建議確認是否刻意為之。`
+      });
+    }
+
     // 1. 掃描終點旗與中繼存檔旗 ('R')
     let hasGoal = false;
     const checkpointCols = new Set();
@@ -1376,7 +1585,6 @@
       issues.push({ severity: "warn", col: cols - 10, row: rows - 5, text: "未放置終點旗桿 (| / F) 或秘密紅旗 (H)，且未勾選 Boss 關卡。" });
     }
 
-    // 2. 秘室檢查點提醒（V3.4 規則）
     if (isSubSecret && checkpointCols.size > 0) {
       issues.push({
         severity: "info",
@@ -1394,7 +1602,6 @@
       });
     }
 
-    // 3. 動態高度（>15 列）相容提示
     if (rows > 15) {
       issues.push({
         severity: "info",
@@ -1404,7 +1611,6 @@
       });
     }
 
-    // 4. 敵人位置檢查
     state.enemySpawns.forEach((en, idx) => {
       if (en.col < 0 || en.col >= cols || en.row < 0 || en.row >= rows) {
         issues.push({ severity: "err", col: 0, row: 0, text: `敵人 #${idx + 1} (${en.type}) 超出地圖邊界。` });
@@ -1413,7 +1619,6 @@
       }
     });
 
-    // 5. 連續無地面深坑檢查（動態對齊底部 rows）
     let pitStart = -1;
     for (let c = 0; c < cols; c++) {
       let hasFloor = false;
@@ -1451,21 +1656,28 @@
   }
 
   // =========================================================================
-  // 區塊框選、複製與幽靈預覽貼上
+  // 區塊框選、複製與幽靈預覽貼上（支援雙圖層同步複製貼上）
   // =========================================================================
   function copySelectedRegion() {
     const sel = ui.selectionRect;
     if (!sel) return;
+    ensureSecretGridSync();
     const c1 = Math.min(sel.c1, sel.c2);
     const c2 = Math.max(sel.c1, sel.c2);
     const r1 = Math.min(sel.r1, sel.r2);
     const r2 = Math.max(sel.r1, sel.r2);
 
     const tiles = [];
+    const secretTiles = [];
     for (let r = r1; r <= r2; r++) {
       const rowSlice = [];
-      for (let c = c1; c <= c2; c++) rowSlice.push(state.grid[r][c]);
+      const secSlice = [];
+      for (let c = c1; c <= c2; c++) {
+        rowSlice.push(state.grid[r][c]);
+        secSlice.push(state.secretGrid[r][c]);
+      }
       tiles.push(rowSlice);
+      secretTiles.push(secSlice);
     }
 
     const includeEntities = document.getElementById("chkCopyEntities").checked;
@@ -1494,7 +1706,7 @@
       });
     }
 
-    ui.clipboardRegion = { width: c2 - c1 + 1, height: r2 - r1 + 1, tiles, enemies, platforms, collectibles };
+    ui.clipboardRegion = { width: c2 - c1 + 1, height: r2 - r1 + 1, tiles, secretTiles, enemies, platforms, collectibles };
     document.getElementById("btnToolPaste").disabled = false;
     setTool("paste");
   }
@@ -1502,6 +1714,7 @@
   function pasteRegionAt(targetCol, targetRow) {
     const clip = ui.clipboardRegion;
     if (!clip) return;
+    ensureSecretGridSync();
     pushHistory();
     const maxCols = state.config.totalCols;
     const maxRows = getRows();
@@ -1513,6 +1726,9 @@
         const c = targetCol + dc;
         if (c < 0 || c >= maxCols) continue;
         state.grid[r][c] = clip.tiles[dr][dc];
+        if (clip.secretTiles && clip.secretTiles[dr]) {
+          state.secretGrid[r][c] = clip.secretTiles[dr][dc];
+        }
       }
     }
 
@@ -1545,7 +1761,7 @@
   }
 
   // =========================================================================
-  // 寬鬆精準物件命中偵測（含玩家起點 SPAWN）+ 平台軌道端點拖曳 + Inspector
+  // 物件命中偵測 + Inspector
   // =========================================================================
   function hitTestEntityPixel(mx, my) {
     const z = ui.zoom;
@@ -1562,7 +1778,6 @@
       }
     }
 
-    // 命中玩家起點 (SPAWN)
     const sx = RULER_LEFT + state.config.spawnCol * cell;
     const sy = RULER_TOP + state.config.spawnRow * cell;
     if (mx >= sx - 6 && mx <= sx + cell + 6 && my >= sy - 6 && my <= sy + cell + 6) {
@@ -1617,7 +1832,7 @@
           </div>
           <button id="btnInspSnapBottom" class="primary" style="margin-top:4px;">↺ 自動對齊底部地板上方 (Col ${String(state.config.id).includes("sub") ? 3 : 2}, Row ${Math.max(3, rows - 11)})</button>
         </div>
-        <div class="hint-box">操作提示：匯出時會自動寫入 <b>spawnCol</b> 與 <b>spawnRow</b>，供 <code>level_flow.js</code> 的 <code>enterSubSecret()</code> 與高空關卡讀取！</div>
+        <div class="hint-box">操作提示：匯出時會自動寫入 <b>spawnCol</b> 與 <b>spawnRow</b>，供 <code>level_flow.js</code> 讀取！</div>
       `;
       document.getElementById("inspSpawnCol").onchange = e => {
         pushHistory();
@@ -1798,6 +2013,7 @@
   const minimapWrap = document.getElementById("minimapWrap");
 
   function renderMinimap() {
+    ensureSecretGridSync();
     const rect = minimapWrap.getBoundingClientRect();
     const w = Math.max(200, Math.floor(rect.width));
     const h = 44;
@@ -1817,9 +2033,14 @@
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const ch = state.grid[r][c];
-        if (ch === " ") continue;
-        minimapCtx.fillStyle = getTileBaseColor(ch);
-        minimapCtx.fillRect(c * cellW, r * cellH, Math.max(1.2, cellW), Math.max(1.2, cellH));
+        if (ch !== " ") {
+          minimapCtx.fillStyle = getTileBaseColor(ch);
+          minimapCtx.fillRect(c * cellW, r * cellH, Math.max(1.2, cellW), Math.max(1.2, cellH));
+        }
+        if (state.secretGrid[r][c] === "X") {
+          minimapCtx.fillStyle = "rgba(245, 158, 11, 0.85)";
+          minimapCtx.fillRect(c * cellW, r * cellH, Math.max(1.2, cellW), Math.max(1.2, cellH));
+        }
       }
     }
     for (const pl of state.platformSpawns) {
@@ -1830,7 +2051,6 @@
       minimapCtx.fillStyle = "#ff4d6d";
       minimapCtx.fillRect(en.col * cellW, en.row * cellH, Math.max(2.5, cellW), Math.max(2.5, cellH));
     }
-    // 起點綠點
     minimapCtx.fillStyle = "#06d6a0";
     minimapCtx.fillRect(state.config.spawnCol * cellW, state.config.spawnRow * cellH, Math.max(3, cellW), Math.max(3, cellH));
 
@@ -1870,7 +2090,7 @@
   window.addEventListener("mouseup", () => { ui.isMinimapDragging = false; });
 
   // =========================================================================
-  // 主畫布繪製引擎（支援動態 rows 與標準 15 格天空基準線）
+  // 主畫布繪製引擎（含雙圖層渲染與假牆向內半弧缺口即時預覽）
   // =========================================================================
   const canvas = document.getElementById("mapCanvas");
   const ctx = canvas.getContext("2d");
@@ -1879,7 +2099,7 @@
   function getTileBaseColor(ch) {
     for (const group of Object.values(TILE_CATALOG)) {
       for (const item of group) {
-        if (item.kind === "tile" && item.char === ch) return item.color;
+        if ((item.kind === "tile" || item.kind === "secret_tile") && item.char === ch) return item.color;
       }
     }
     return ch === "r" ? "#38b000" : "#c084fc";
@@ -1888,7 +2108,8 @@
   function drawDetailedTile(ch, r, c, x, y, cell, alpha = 1.0) {
     ctx.save();
     if (alpha < 1) ctx.globalAlpha = alpha;
-    const isTopExposed = (r === 0 || state.grid[r - 1]?.[c] !== ch);
+    // 只有最頂層露出空間的方塊才長草皮（正上方無同類方塊也無假牆 'X'）
+    const isTopExposed = (r === 0 || (state.grid[r - 1]?.[c] !== ch && state.secretGrid[r - 1]?.[c] !== "X"));
 
     if (ch === "G") {
       if (state.world === 2) {
@@ -2020,9 +2241,38 @@
     ctx.font = `bold ${Math.max(10, Math.floor(cell * 0.45))}px monospace`;
     ctx.fillText(ch, x + cell / 2, y + cell / 2);
     ctx.restore();
+    if (ch === "Z") {
+  const cx = x + cell;
+  const cy = y + cell;
+  const rad = cell * 0.84;
+  // 2x2 佔用範圍提示框
+  ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 3]);
+  ctx.strokeRect(x + 1, y + 1, cell * 2 - 2, cell * 2 - 2);
+  ctx.setLineDash([]);
+  // 外層金幣與內層凹盤
+  ctx.fillStyle = "#f59e0b";
+  ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath(); ctx.arc(cx, cy, rad * 0.72, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#b45309"; ctx.lineWidth = 1.5; ctx.stroke();
+  // 中央五角星
+  ctx.fillStyle = "#fffbeb";
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+    const sr = i % 2 === 0 ? rad * 0.45 : rad * 0.2;
+    if (i === 0) ctx.moveTo(cx + Math.cos(ang) * sr, cy + Math.sin(ang) * sr);
+    else ctx.lineTo(cx + Math.cos(ang) * sr, cy + Math.sin(ang) * sr);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.restore(); return;
+}
   }
 
   function renderCanvas() {
+    ensureSecretGridSync();
     const cols = state.config.totalCols;
     const rows = getRows();
     const z = ui.zoom;
@@ -2038,7 +2288,6 @@
     ctx.fillStyle = themeBg[state.config.theme] || "#1e293b";
     ctx.fillRect(RULER_LEFT, RULER_TOP, cols * cell, rows * cell);
 
-    // 若總列數 > 15，為上方高空區繪製淡藍天空漸層提示
     if (rows > 15) {
       const skyH = (rows - 15) * cell;
       const grad = ctx.createLinearGradient(0, RULER_TOP, 0, RULER_TOP + skyH);
@@ -2057,22 +2306,111 @@
       ctx.restore();
     }
 
+    // 第三層：密室背景內牆預覽（凡第一層放置 'X' 的格子，自動顯示暗色背牆底色）
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (state.secretGrid[r][c] === "X") {
+          const x = RULER_LEFT + c * cell;
+          const y = RULER_TOP + r * cell;
+          ctx.fillStyle = "rgba(42, 22, 10, 0.65)";
+          ctx.fillRect(x, y, cell, cell);
+        }
+      }
+    }
+
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
+    // 第二層：主地形與互動方塊
+    const mainAlpha = (ui.activeLayer === "secret") ? 0.58 : 1.0;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const ch = state.grid[r][c];
         if (ch === " ") continue;
-        drawDetailedTile(ch, r, c, RULER_LEFT + c * cell, RULER_TOP + r * cell, cell);
+        drawDetailedTile(ch, r, c, RULER_LEFT + c * cell, RULER_TOP + r * cell, cell, mainAlpha);
       }
     }
+
+    // 第一層：前景可穿越假牆 ('X') 視覺化渲染（含暴露外緣向內大半弧入口標記）
+    const isBlockedForSecretEdge = (rr, cc) => {
+      if (rr < 0 || rr >= rows || cc < 0 || cc >= cols) return true;
+      if (state.secretGrid[rr][cc] === "X") return true;
+      return isSolidChar(state.grid[rr][cc]);
+    };
+
+    const secretAlpha = (ui.activeLayer === "secret") ? 0.85 : (ui.secretXray ? 0.42 : 0.92);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (state.secretGrid[r][c] !== "X") continue;
+        const x = RULER_LEFT + c * cell;
+        const y = RULER_TOP + r * cell;
+        const hasCoverAbove = isBlockedForSecretEdge(r - 1, c);
+
+        ctx.save();
+        ctx.globalAlpha = secretAlpha;
+        // 繪製假牆偽裝底色（僅最頂層有草皮）
+        if (state.world === 2) {
+          ctx.fillStyle = "#d4a373"; ctx.fillRect(x, y, cell, cell);
+          if (!hasCoverAbove) { ctx.fillStyle = "#faedcd"; ctx.fillRect(x, y, cell, cell * 0.22); }
+        } else {
+          ctx.fillStyle = state.config.theme === "underground" ? "#1d4ed8" : (state.config.theme === "castle" ? "#475569" : "#9c6644");
+          ctx.fillRect(x, y, cell, cell);
+          if (!hasCoverAbove && state.config.theme === "overworld") { ctx.fillStyle = "#2ecc71"; ctx.fillRect(x, y, cell, cell * 0.24); }
+        }
+
+        // 斜向琥珀條紋與 'X' 徽章，讓編輯器清楚辨識此格為第一層假牆
+        ctx.strokeStyle = ui.activeLayer === "secret" ? "#fbbf24" : "rgba(251, 191, 36, 0.7)";
+        ctx.lineWidth = ui.activeLayer === "secret" ? 1.8 : 1;
+        ctx.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
+        ctx.fillStyle = "rgba(254, 243, 199, 0.92)";
+        ctx.font = `bold ${Math.max(9, Math.floor(cell * 0.34))}px monospace`;
+        ctx.fillText("X", x + cell - cell * 0.22, y + cell * 0.24);
+        ctx.restore();
+      }
+    }
+
+    // 繪製第一層暴露外緣的「向內大半弧入口提示線」
+    ctx.save();
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    const notchDepth = cell * 0.45;
+    for (let c = 0; c < cols; c++) {
+      let r = 0;
+      while (r < rows) {
+        if (state.secretGrid[r][c] === "X" && !isBlockedForSecretEdge(r, c - 1)) {
+          let runStart = r;
+          while (r + 1 < rows && state.secretGrid[r + 1][c] === "X" && !isBlockedForSecretEdge(r + 1, c - 1)) r++;
+          const cy = RULER_TOP + ((runStart + r + 1) / 2) * cell;
+          const ry = ((r - runStart + 1) * cell) / 2;
+          ctx.beginPath();
+          ctx.ellipse(RULER_LEFT + c * cell, cy, notchDepth, ry, 0, -Math.PI / 2, Math.PI / 2);
+          ctx.stroke();
+        }
+        r++;
+      }
+      r = 0;
+      while (r < rows) {
+        if (state.secretGrid[r][c] === "X" && !isBlockedForSecretEdge(r, c + 1)) {
+          let runStart = r;
+          while (r + 1 < rows && state.secretGrid[r + 1][c] === "X" && !isBlockedForSecretEdge(r + 1, c + 1)) r++;
+          const cy = RULER_TOP + ((runStart + r + 1) / 2) * cell;
+          const ry = ((r - runStart + 1) * cell) / 2;
+          ctx.beginPath();
+          ctx.ellipse(RULER_LEFT + (c + 1) * cell, cy, notchDepth, ry, 0, Math.PI / 2, Math.PI * 1.5);
+          ctx.stroke();
+        }
+        r++;
+      }
+    }
+    ctx.restore();
 
     if (ui.isDrawing && ui.tool === "rect" && ui.rectStart && ui.hoverCol >= 0) {
       const c1 = Math.min(ui.rectStart.col, ui.hoverCol), c2 = Math.max(ui.rectStart.col, ui.hoverCol);
       const r1 = Math.min(ui.rectStart.row, ui.hoverRow), r2 = Math.max(ui.rectStart.row, ui.hoverRow);
-      ctx.fillStyle = "rgba(76, 201, 240, 0.28)";
-      ctx.strokeStyle = "#4cc9f0"; ctx.lineWidth = 2;
+      const isSec = ui.activeLayer === "secret";
+      ctx.fillStyle = isSec ? "rgba(245, 158, 11, 0.28)" : "rgba(76, 201, 240, 0.28)";
+      ctx.strokeStyle = isSec ? "#f59e0b" : "#4cc9f0"; ctx.lineWidth = 2;
       ctx.fillRect(RULER_LEFT + c1 * cell, RULER_TOP + r1 * cell, (c2 - c1 + 1) * cell, (r2 - r1 + 1) * cell);
       ctx.strokeRect(RULER_LEFT + c1 * cell, RULER_TOP + r1 * cell, (c2 - c1 + 1) * cell, (r2 - r1 + 1) * cell);
     }
@@ -2095,6 +2433,10 @@
           if (c >= cols) continue;
           const ch = clip.tiles[dr][dc];
           if (ch !== " ") drawDetailedTile(ch, r, c, RULER_LEFT + c * cell, RULER_TOP + r * cell, cell, 0.65);
+          if (clip.secretTiles?.[dr]?.[dc] === "X") {
+            ctx.fillStyle = "rgba(245, 158, 11, 0.55)";
+            ctx.fillRect(RULER_LEFT + c * cell, RULER_TOP + r * cell, cell, cell);
+          }
         }
       }
       ctx.save(); ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2; ctx.setLineDash([5, 3]);
@@ -2201,7 +2543,6 @@
       ctx.beginPath(); ctx.moveTo(RULER_LEFT, y); ctx.lineTo(RULER_LEFT + cols * cell, y); ctx.stroke();
     }
 
-    // 超過 15 列時，標出標準 15 格高度基準線
     if (rows > 15) {
       const lineY = RULER_TOP + (rows - 15) * cell;
       ctx.save();
@@ -2261,7 +2602,7 @@
   }
 
   // =========================================================================
-  // 畫布滑鼠與雙擊互動
+  // 畫布滑鼠與雙擊互動（依作用圖層分別操作主地形或假牆層）
   // =========================================================================
   function getPixelAndCell(e) {
     const rect = canvas.getBoundingClientRect();
@@ -2275,6 +2616,11 @@
   }
 
   function eraseAtCell(col, row) {
+    ensureSecretGridSync();
+    if (ui.activeLayer === "secret") {
+      state.secretGrid[row][col] = " ";
+      return;
+    }
     state.grid[row][col] = " ";
     state.enemySpawns = state.enemySpawns.filter(e => !(e.col === col && e.row === row));
     state.collectibles = state.collectibles.filter(c => !(c.col === col && c.row === row));
@@ -2287,6 +2633,12 @@
   }
 
   function applyBrushAt(col, row) {
+    ensureSecretGridSync();
+    if (ui.activeLayer === "secret") {
+      const ch = (ui.brushItem && ui.brushItem.kind === "secret_tile") ? ui.brushItem.char : "X";
+      state.secretGrid[row][col] = ch;
+      return;
+    }
     const item = ui.brushItem;
     if (!item) return;
     if (item.kind === "tile") {
@@ -2354,10 +2706,20 @@
     }
 
     if (ui.tool === "eyedropper" || e.altKey) {
-      const ch = state.grid[row][col];
-      if (ch !== " ") {
-        ui.brushItem = { kind: "tile", char: ch, name: `吸取方塊 (${ch})` };
+      if (ui.activeLayer === "secret") {
+        const sch = state.secretGrid[row][col];
+        ui.brushItem = { kind: "secret_tile", char: sch, name: sch === "X" ? "前景可穿越假牆 (X)" : "清除假牆" };
+        ui.lastSecretBrushItem = ui.brushItem;
         setTool("brush");
+        renderPalette();
+      } else {
+        const ch = state.grid[row][col];
+        if (ch !== " ") {
+          ui.brushItem = { kind: "tile", char: ch, name: `吸取方塊 (${ch})` };
+          ui.lastMainBrushItem = ui.brushItem;
+          setTool("brush");
+          renderPalette();
+        }
       }
       return;
     }
@@ -2412,8 +2774,9 @@
     ui.hoverRow = row;
 
     if (col >= 0 && row >= 0) {
+      const layerTag = ui.activeLayer === "secret" ? "第一層:假牆" : "第二層:主地形";
       document.getElementById("cursorInfo").textContent =
-        `座標: Col ${col}, Row ${row} (X: ${col * TILE_PX}px, Y: ${row * TILE_PX}px) | 尺寸: ${getRows()} × ${state.config.totalCols}`;
+        `[${layerTag}] 座標: Col ${col}, Row ${row} (X: ${col * TILE_PX}px, Y: ${row * TILE_PX}px) | 尺寸: ${getRows()} × ${state.config.totalCols}`;
     }
 
     if (ui.tool === "select" && !ui.dragMode) {
@@ -2459,8 +2822,8 @@
         ui.selectionRect.c2 = col; ui.selectionRect.r2 = row; renderCanvas();
       } else if (e.buttons === 2 || ui.tool === "eraser") {
         eraseAtCell(col, row); onMapChanged(false);
-      } else if (ui.tool === "brush" && ui.brushItem?.kind === "tile") {
-        state.grid[row][col] = ui.brushItem.char; onMapChanged(false);
+      } else if (ui.tool === "brush" && (ui.brushItem?.kind === "tile" || ui.brushItem?.kind === "secret_tile")) {
+        applyBrushAt(col, row); onMapChanged(false);
       } else {
         renderCanvas();
       }
@@ -2474,10 +2837,16 @@
     if (ui.dragMode) { ui.dragMode = null; saveAutoBackup(); return; }
     if (ui.isDrawing) {
       if (ui.tool === "rect" && ui.rectStart && ui.hoverCol >= 0) {
+        ensureSecretGridSync();
         const c1 = Math.min(ui.rectStart.col, ui.hoverCol), c2 = Math.max(ui.rectStart.col, ui.hoverCol);
         const r1 = Math.min(ui.rectStart.row, ui.hoverRow), r2 = Math.max(ui.rectStart.row, ui.hoverRow);
-        const ch = (ui.brushItem?.kind === "tile") ? ui.brushItem.char : "G";
-        for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) state.grid[r][c] = ch;
+        if (ui.activeLayer === "secret") {
+          const ch = (ui.brushItem?.kind === "secret_tile") ? ui.brushItem.char : "X";
+          for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) state.secretGrid[r][c] = ch;
+        } else {
+          const ch = (ui.brushItem?.kind === "tile") ? ui.brushItem.char : "G";
+          for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) state.grid[r][c] = ch;
+        }
       }
       onMapChanged(true);
     }
@@ -2488,13 +2857,14 @@
   viewport.addEventListener("scroll", renderCanvas);
 
   // =========================================================================
-  // 尺寸調整（支援動態欄數 Cols + 底部對齊列數 Rows）、素材庫與 UI 事件綁定
+  // 尺寸調整（同步調整主地形與第一層假牆圖層）
   // =========================================================================
   function resizeMapCols(newCols) {
     newCols = Math.max(20, Math.min(600, Math.floor(newCols)));
     const oldCols = state.config.totalCols;
     const rows = getRows();
     if (newCols === oldCols) return;
+    ensureSecretGridSync();
     if (newCols < oldCols) {
       const outE = state.enemySpawns.filter(e => e.col >= newCols).length;
       const outP = state.platformSpawns.filter(p => Math.floor(p.x / TILE_PX) >= newCols).length;
@@ -2503,8 +2873,13 @@
     }
     pushHistory();
     for (let r = 0; r < rows; r++) {
-      if (newCols > oldCols) state.grid[r] = state.grid[r].concat(new Array(newCols - oldCols).fill(r >= rows - 2 ? "G" : " "));
-      else state.grid[r] = state.grid[r].slice(0, newCols);
+      if (newCols > oldCols) {
+        state.grid[r] = state.grid[r].concat(new Array(newCols - oldCols).fill(r >= rows - 2 ? "G" : " "));
+        state.secretGrid[r] = state.secretGrid[r].concat(new Array(newCols - oldCols).fill(" "));
+      } else {
+        state.grid[r] = state.grid[r].slice(0, newCols);
+        state.secretGrid[r] = state.secretGrid[r].slice(0, newCols);
+      }
     }
     state.config.totalCols = newCols;
     if (state.config.spawnCol >= newCols) state.config.spawnCol = newCols - 1;
@@ -2515,12 +2890,12 @@
     onMapChanged();
   }
 
-  // 底部對齊（Bottom-Anchored）調整地圖列數：往上擴增天空或從頂端裁減，底部地板與所有實體座標同步平移不跑位
   function resizeMapRows(newRows) {
     newRows = Math.max(MIN_ROWS, Math.min(MAX_ROWS, Math.floor(newRows) || MIN_ROWS));
     const oldRows = getRows();
     const cols = state.config.totalCols;
     if (newRows === oldRows) return;
+    ensureSecretGridSync();
 
     const delta = newRows - oldRows;
     if (delta < 0) {
@@ -2533,7 +2908,9 @@
     pushHistory();
     if (delta > 0) {
       const topPad = Array.from({ length: delta }, () => new Array(cols).fill(" "));
+      const secPad = Array.from({ length: delta }, () => new Array(cols).fill(" "));
       state.grid = topPad.concat(state.grid);
+      state.secretGrid = secPad.concat(state.secretGrid);
       state.config.spawnRow += delta;
       state.enemySpawns.forEach(e => { e.row += delta; });
       state.collectibles.forEach(c => { c.row += delta; });
@@ -2541,6 +2918,7 @@
     } else {
       const cut = -delta;
       state.grid = state.grid.slice(cut);
+      state.secretGrid = state.secretGrid.slice(cut);
       state.config.spawnRow = Math.max(0, state.config.spawnRow - cut);
       state.enemySpawns = state.enemySpawns.map(e => ({ ...e, row: e.row - cut })).filter(e => e.row >= 0);
       state.collectibles = state.collectibles.map(c => ({ ...c, row: c.row - cut })).filter(c => c.row >= 0);
@@ -2561,9 +2939,14 @@
     items.forEach(item => {
       const btn = document.createElement("button");
       const isSelected = ui.brushItem && ui.brushItem.name === item.name;
-      btn.className = "tile-btn" + (isSelected ? " selected" : "");
-      const codeLabel = item.kind === "tile" ? `字元 '${item.char}'` : (item.kind === "spawn" ? "SPAWN" : (item.enemyType || (item.slot ? `#${item.slot}` : "Platform")));
-      const badgeTxt = item.kind === "tile" ? item.char : (item.kind === "spawn" ? "🚩" : (item.kind === "platform" ? "═" : (item.kind === "collectible" ? "◆" : "👾")));
+      const isSecretItem = item.kind === "secret_tile";
+      btn.className = "tile-btn" + (isSelected ? (isSecretItem ? " secret-selected" : " selected") : "");
+      const codeLabel = (item.kind === "tile" || item.kind === "secret_tile")
+        ? `字元 '${item.char === " " ? "空白" : item.char}'`
+        : (item.kind === "spawn" ? "SPAWN" : (item.enemyType || (item.slot ? `#${item.slot}` : "Platform")));
+      const badgeTxt = (item.kind === "tile" || item.kind === "secret_tile")
+        ? (item.char === " " ? "🧹" : item.char)
+        : (item.kind === "spawn" ? "🚩" : (item.kind === "platform" ? "═" : (item.kind === "collectible" ? "◆" : "👾")));
       btn.innerHTML = `
         <span class="swatch" style="background:${item.color}; color:${item.fg};">${badgeTxt}</span>
         <span class="tile-meta">
@@ -2573,6 +2956,13 @@
       `;
       btn.onclick = () => {
         ui.brushItem = item;
+        if (isSecretItem) {
+          ui.lastSecretBrushItem = item;
+          if (ui.activeLayer !== "secret") setActiveLayer("secret");
+        } else {
+          ui.lastMainBrushItem = item;
+          if (ui.activeLayer !== "main") setActiveLayer("main");
+        }
         if (["eraser", "select", "marquee", "paste"].includes(ui.tool)) setTool("brush");
         renderPalette();
       };
@@ -2617,13 +3007,23 @@
 
   function onMapChanged(shouldBackup = true) {
     const rows = getRows();
+    const secCount = countSecretTiles();
     document.getElementById("entityStats").textContent =
-      `起點: (${state.config.spawnCol}, ${state.config.spawnRow}) | 敵人: ${state.enemySpawns.length} | 移動平台: ${state.platformSpawns.length} | 蒐集物: ${state.collectibles.length}/3`;
+      `起點: (${state.config.spawnCol}, ${state.config.spawnRow}) | 假牆: ${secCount} 格 | 敵人: ${state.enemySpawns.length} | 移動平台: ${state.platformSpawns.length} | 蒐集物: ${state.collectibles.length}/3`;
     document.getElementById("metaSummaryBadge").textContent = `${state.config.id} | ${state.config.theme} | ${rows}×${state.config.totalCols}`;
     runMapAudit();
     renderCanvas();
     if (shouldBackup) saveAutoBackup();
   }
+
+  // 圖層切換與 X 光透視按鈕
+  document.getElementById("btnLayerMain").addEventListener("click", () => setActiveLayer("main"));
+  document.getElementById("btnLayerSecret").addEventListener("click", () => setActiveLayer("secret"));
+  document.getElementById("btnToggleXray").addEventListener("click", () => {
+    ui.secretXray = !ui.secretXray;
+    document.getElementById("btnToggleXray").classList.toggle("active", ui.secretXray);
+    renderCanvas();
+  });
 
   document.querySelectorAll("[data-resize]").forEach(btn => btn.addEventListener("click", () => resizeMapCols(Number(btn.dataset.resize))));
   document.getElementById("btnApplyCols").addEventListener("click", () => resizeMapCols(Number(document.getElementById("inputCols").value)));
@@ -2677,6 +3077,14 @@
   document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
     ui.activeTab = btn.dataset.tab;
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+    if (ui.activeTab === "secret" && ui.activeLayer !== "secret") {
+      setActiveLayer("secret");
+      return;
+    }
+    if (ui.activeTab !== "secret" && ui.activeLayer === "secret") {
+      setActiveLayer("main");
+      return;
+    }
     renderPalette();
   }));
 
@@ -2694,7 +3102,7 @@
     renderCanvas();
   });
   document.getElementById("btnNewBlank").addEventListener("click", () => {
-    if (!confirm("確定要清空目前畫布並重新建立預設空白地圖嗎？")) return;
+    if (!confirm("確定要清空目前畫布（含假牆圖層）並重新建立預設空白地圖嗎？")) return;
     pushHistory();
     initDefaultMap();
   });
@@ -2720,7 +3128,6 @@
     reader.readAsText(file, "UTF-8");
   });
 
-  // 匯出彈窗與一鍵合併邏輯
   let currentExportDownloadName = "world_maps.js";
 
   function refreshExportModal() {
@@ -2737,7 +3144,9 @@
     } else {
       banner.style.display = "none";
       document.getElementById("exportTextarea").value = generateExportCode(fmt);
-      currentExportDownloadName = fmt === "json_project" ? `level_${state.config.id}.json` : `level_${state.config.id}.js`;
+      if (fmt === "json_project") currentExportDownloadName = `level_${state.config.id}.json`;
+      else if (fmt === "js_enemies_only") currentExportDownloadName = `enemies_${state.config.id}.js`;
+      else currentExportDownloadName = `level_${state.config.id}.js`;
     }
   }
 
@@ -2750,7 +3159,6 @@
   document.getElementById("btnCloseExport").addEventListener("click", () => document.getElementById("exportModal").classList.remove("open"));
   document.getElementById("btnDoneExport").addEventListener("click", () => document.getElementById("exportModal").classList.remove("open"));
 
-  // 補載入原始主檔以進行合併
   document.getElementById("btnAttachBaseFile").addEventListener("click", () => document.getElementById("attachBaseFileInput").click());
   document.getElementById("attachBaseFileInput").addEventListener("change", e => {
     const file = e.target.files?.[0];
@@ -2874,7 +3282,13 @@
     }
 
     const k = e.key.toLowerCase();
-    if (k === "b") setTool("brush");
+    if (k === "l") setActiveLayer(ui.activeLayer === "main" ? "secret" : "main");
+    else if (k === "t") {
+      ui.secretXray = !ui.secretXray;
+      document.getElementById("btnToggleXray").classList.toggle("active", ui.secretXray);
+      renderCanvas();
+    }
+    else if (k === "b") setTool("brush");
     else if (k === "r") setTool("rect");
     else if (k === "m") setTool("marquee");
     else if (k === "e") setTool("eraser");
@@ -2901,6 +3315,7 @@
         banner.classList.add("show");
         document.getElementById("btnRestoreBackup").onclick = () => {
           state = parsed.state;
+          ensureSecretGridSync();
           if (state.config.spawnCol === undefined) state.config.spawnCol = 2;
           if (state.config.spawnRow === undefined) state.config.spawnRow = Math.max(3, getRows() - 11);
           if (parsed.sourceArchive?.rawSource) {
