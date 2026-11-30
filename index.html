@@ -922,6 +922,19 @@
         found[varName] = new SafeJSLiteralParser(block).parseValue();
       } catch (_) {}
     }
+
+    const bracketRegex = /\b([A-Za-z0-9_$]+)\s*\[\s*["']([^"']+)["']\s*\]\s*=\s*([\[{])/g;
+    while ((match = bracketRegex.exec(rawText)) !== null) {
+      const objName = match[1];
+      const keyName = match[2];
+      const openChar = match[3];
+      const closeChar = openChar === "[" ? "]" : "}";
+      const openIdx = match.index + match[0].length - 1;
+      try {
+        const block = extractBalancedBlock(rawText, openIdx, openChar, closeChar);
+        found[`${objName}[${keyName}]`] = new SafeJSLiteralParser(block).parseValue();
+      } catch (_) {}
+    }
     return found;
   }
 
@@ -1232,11 +1245,15 @@
           const val = named[k];
           if (Array.isArray(val) && val.length > 0 && typeof val[0] === "string") {
             const secKey = k.replace(/^MAP_/, "SECRET_");
-            if (Array.isArray(named[secKey])) {
-              mapCandidates[`${k} (${val.length}×${val[0].length})`] = { mapStrings: val, secretWallMap: named[secKey] };
-            } else {
-              mapCandidates[`${k} (${val.length}×${val[0].length})`] = val;
-            }
+            const stageIdKey = k.replace(/^MAP_/, "").replace(/_/g, "-");
+            const platforms = named[`LEVEL_PLATFORMS[${stageIdKey}]`] || [];
+            const enemies = named[`LEVEL_ENEMIES[${stageIdKey}]`] || [];
+            mapCandidates[`${k} (${val.length}×${val[0].length})`] = {
+              mapStrings: val,
+              secretWallMap: Array.isArray(named[secKey]) ? named[secKey] : undefined,
+              platformSpawns: platforms,
+              enemySpawns: enemies
+            };
           } else if (val && typeof val === "object" && Array.isArray(val.mapStrings)) {
             mapCandidates[k] = val;
           }
@@ -1420,10 +1437,23 @@
           merged += `\n\nconst ${secVarName} = ${newSecArrayStr};\n`;
         }
 
+        const stageKey = String(state.config.id).trim();
+        const platStr = JSON.stringify(state.platformSpawns, null, 2);
+        const platRegex = new RegExp(`(LEVEL_PLATFORMS\\s*\\[\\s*["']${stageKey.replace("-", "\\-")}["']\\s*\\]\\s*=\\s*)\\[`);
+        const pm = platRegex.exec(merged);
+        if (pm) {
+          const pOpenIdx = pm.index + pm[0].length - 1;
+          const oldPlatBlock = extractBalancedBlock(merged, pOpenIdx, "[", "]");
+          merged = merged.slice(0, pOpenIdx) + platStr + merged.slice(pOpenIdx + oldPlatBlock.length);
+        } else if (state.platformSpawns.length > 0) {
+          if (!/\bLEVEL_PLATFORMS\b/.test(merged)) merged += `\n\nlet LEVEL_PLATFORMS = {};`;
+          merged += `\nLEVEL_PLATFORMS["${stageKey}"] = ${platStr};\n`;
+        }
+
         return {
           ok: true,
           downloadName: sourceArchive.fileName || "maps_world1.js",
-          message: `✔ 已在完整 ${sourceArchive.fileName} 中精準替換 ${varName}${hasSecretTiles ? ` 與 ${secVarName}` : ""}（${rowsCount} 列 × ${state.config.totalCols} 欄），可直接下載並覆蓋舊檔！`,
+          message: `✔ 已在完整 ${sourceArchive.fileName} 中精準替換 ${varName}${hasSecretTiles ? ` 與 ${secVarName}` : ""}（${rowsCount} 列 × ${state.config.totalCols} 欄，含移動平台 ${state.platformSpawns.length} 座），可直接下載並覆蓋舊檔！`,
           code: merged
         };
       }
