@@ -376,6 +376,8 @@
     <button class="tool-btn" data-tool="eraser" title="快捷鍵 E">🧹 橡皮擦</button>
     <button class="tool-btn" data-tool="eyedropper" title="快捷鍵 I 或 Alt+點擊">💉 吸管</button>
     <button class="tool-btn" data-tool="select" title="快捷鍵 V (或直接雙擊任何敵人/平台/起點)">👆 選取物件</button>
+    <button class="tool-btn" data-tool="firebar" title="在格心放置旋轉火棒（點擊選取微調）">🔥 火棒</button>
+      <button class="tool-btn" data-tool="boss" title="設定 1-4 魔王（庫巴）生成位置與巡邏範圍">🐉 Boss</button>
   </div>
   <div class="sep"></div>
   <button id="btnCopyRegion" disabled title="快捷鍵 Ctrl+C">📄 複製選區</button>
@@ -594,11 +596,13 @@
       { kind: "enemy", enemyType: "goomba", name: "栗寶寶 (goomba)", color: "#8d5524", fg: "#fff" },
       { kind: "enemy", enemyType: "koopa", name: "綠龜 (koopa)", color: "#2ec4b6", fg: "#042f2e" },
       { kind: "enemy", enemyType: "parakoopa", name: "飛天紅龜 (parakoopa)", color: "#e63946", fg: "#fff" },
-      { kind: "platform", name: "水平移動平台 (3格寬)", color: "#e07a5f", fg: "#fff" }
+      { kind: "platform", name: "水平移動平台 (3格寬)", color: "#e07a5f", fg: "#fff" },
+      { kind: "firebar", name: "旋轉火棒 (6顆火球)", color: "#ff4500", fg: "#fff" },
+      { kind: "boss", name: "魔王生成點 (1-4 Boss)", color: "#15803d", fg: "#fff" }
     ],
     collectible: [
-  { kind: "tile", char: "Z", name: "星星大金幣 (2×2 左上角基準)", color: "#fbbf24", fg: "#78350f" }
-],
+      { kind: "tile", char: "Z", name: "星星大金幣 (2×2 左上角基準)", color: "#fbbf24", fg: "#78350f" }
+    ],
     secret: [
       { kind: "secret_tile", char: "X", name: "前景可穿越假牆 (X)", color: "#d97706", fg: "#fffbeb" },
       { kind: "secret_tile", char: " ", name: "清除假牆 (恢復空氣)", color: "#334155", fg: "#cbd5e1" }
@@ -624,6 +628,8 @@
     secretGrid: [],
     enemySpawns: [],
     platformSpawns: [],
+    fireBarSpawns: [],
+    bossSpawn: null,
     collectibles: []
   };
 
@@ -1002,7 +1008,7 @@
       theme: state.config.theme,
       timeLimit: 400
     };
-    let enemySpawns = [], platformSpawns = [], collectibles = [], detectedWorld = 2;
+    let enemySpawns = [], platformSpawns = [], fireBarSpawns = [], bossSpawn = null, collectibles = [], detectedWorld = 2;
 
     if (Array.isArray(rawObj)) {
       mapStrings = rawObj;
@@ -1028,7 +1034,7 @@
       if (rawObj.spawnCol !== undefined) config.spawnCol = Number(rawObj.spawnCol);
       if (rawObj.spawnRow !== undefined) config.spawnRow = Number(rawObj.spawnRow);
 
-      const knownTopKeys = new Set(["config", "mapStrings", "secretWallMap", "enemySpawns", "platformSpawns", "collectibles", "levelId", "levelName", "theme", "timeLimit", "extraFields", "spawnCol", "spawnRow"]);
+      const knownTopKeys = new Set(["config", "mapStrings", "secretWallMap", "enemySpawns", "platformSpawns", "fireBarSpawns", "bossSpawn", "collectibles", "levelId", "levelName", "theme", "timeLimit", "extraFields", "spawnCol", "spawnRow"]);
       for (const [k, v] of Object.entries(rawObj)) if (!knownTopKeys.has(k)) extraFields[k] = v;
       if (rawObj.extraFields && typeof rawObj.extraFields === "object") Object.assign(extraFields, rawObj.extraFields);
 
@@ -1045,6 +1051,27 @@
           minX: Number(p.minX ?? p.x ?? 0), maxX: Number(p.maxX ?? p.x ?? 0),
           speed: Number(p.speed ?? 2), dx: Number(p.dx ?? 0)
         }));
+      }
+      if (Array.isArray(rawObj.fireBarSpawns)) {
+        fireBarSpawns = rawObj.fireBarSpawns.map(fb => ({
+          cx: Number(fb.cx) || 0,
+          cy: Number(fb.cy) || 0,
+          angle: Number(fb.angle ?? 0),
+          speed: Number(fb.speed ?? 0.032),
+          count: Number(fb.count ?? 6),
+          spacing: Number(fb.spacing ?? 20)
+        }));
+      }
+      if (rawObj.bossSpawn && typeof rawObj.bossSpawn === "object") {
+        const b = rawObj.bossSpawn;
+        bossSpawn = {
+          col: Number(b.col) || 185,
+          row: Number(b.row) || 19,
+          minCol: Number(b.minCol ?? Math.max(0, (Number(b.col) || 185) - 12)),
+          maxCol: Number(b.maxCol ?? ((Number(b.col) || 185) + 5)),
+          hp: Number(b.hp ?? 12),
+          vx: Number(b.vx ?? -1.6)
+        };
       }
       if (Array.isArray(rawObj.collectibles)) {
         collectibles = rawObj.collectibles.map((c, idx) => ({ id: String(c.id || `${config.id}_${idx + 1}`), col: Number(c.col) || 0, row: Number(c.row) || 8 }));
@@ -1092,7 +1119,6 @@
       const secRowArr = [];
       for (let c = 0; c < maxCols; c++) {
         const ch = padded[c];
-        // 若舊資料裡有人把 'X' 誤寫進 mapStrings，自動遷移至第一層 secretGrid 並還原第二層為空氣
         if (ch === "X") {
           rowArr.push(" ");
           secRowArr.push("X");
@@ -1112,12 +1138,9 @@
     if (unknownTiles.size > 0) warnings.push(`發現特殊字元：[${Array.from(unknownTiles).join(", ")}]（已原樣保留不刪除）`);
     if (String(config.id).startsWith("1-") || String(config.id).startsWith("MAP_1")) detectedWorld = 1;
 
-    return { normalized: { world: detectedWorld, config, extraFields, grid, secretGrid, enemySpawns, platformSpawns, collectibles }, warnings, sourceLabel };
+    return { normalized: { world: detectedWorld, config, extraFields, grid, secretGrid, enemySpawns, platformSpawns, fireBarSpawns, bossSpawn, collectibles }, warnings, sourceLabel };
   }
 
-  // =========================================================================
-  // 匯入與「一鍵合併完整檔案」匯出引擎（含 secretWallMap）
-  // =========================================================================
   let pendingImport = null;
   let pendingArchive = null;
   let extractedStageMap = null;
@@ -1153,12 +1176,12 @@
     summaryEl.innerHTML = `
       <strong style="color:var(--success);">✔ 解析成功（尚未寫入畫布，原畫布資料安全保留）</strong><br/>
       來源：<b>${result.sourceLabel}</b> ｜ 關卡：<b>${cfg.id} ${cfg.name}</b> ｜ 尺寸：<b>${rowsCount} × ${cfg.totalCols}</b> ｜ 起點：<b>(${cfg.spawnCol}, ${cfg.spawnRow})</b><br/>
-      雙圖層與實體：假牆 <b>${secCount}</b> 格、敵人 <b>${pendingImport.enemySpawns.length}</b> 隻、移動平台 <b>${pendingImport.platformSpawns.length}</b> 座、蒐集物 <b>${pendingImport.collectibles.length}</b> 顆
+      雙圖層與實體：假牆 <b>${secCount}</b> 格、敵人 <b>${pendingImport.enemySpawns.length}</b> 隻、平台 <b>${pendingImport.platformSpawns.length}</b> 座、火棒 <b>${pendingImport.fireBarSpawns.length}</b> 支${pendingImport.bossSpawn ? "、<b>含 Boss</b>" : ""}
       ${archiveNote}
     `;
     detailsEl.innerHTML = result.warnings.length > 0
       ? `<span style="color:var(--warn);">⚠ 提示：</span><ul style="margin:4px 0 0 18px;">${result.warnings.map(w => `<li>${w}</li>`).join("")}</ul>`
-      : `<span style="color:var(--success);">✔ ${rowsCount} 列 × ${cfg.totalCols} 欄完整還原，所有地板、起點、假牆層、敵人與移動平台均已就緒。</span>`;
+      : `<span style="color:var(--success);">✔ ${rowsCount} 列 × ${cfg.totalCols} 欄完整還原，所有地板、起點、假牆層、敵人、平台、火棒與 Boss 均已就緒。</span>`;
 
     const mc = document.getElementById("previewMiniCanvas");
     const mctx = mc.getContext("2d");
@@ -1188,6 +1211,14 @@
     for (const pl of pendingImport.platformSpawns) {
       mctx.fillStyle = "#4cc9f0";
       mctx.fillRect((pl.x / TILE_PX) * cellW, (pl.y / TILE_PX) * cellH, Math.max(4, (pl.w / TILE_PX) * cellW), 3);
+    }
+    for (const fb of pendingImport.fireBarSpawns) {
+      mctx.fillStyle = "#ff4500";
+      mctx.fillRect((fb.cx / TILE_PX) * cellW, (fb.cy / TILE_PX) * cellH, Math.max(3, cellW), Math.max(3, cellH));
+    }
+    if (pendingImport.bossSpawn) {
+      mctx.fillStyle = "#22c55e";
+      mctx.fillRect(pendingImport.bossSpawn.col * cellW, (pendingImport.bossSpawn.row - 2) * cellH, Math.max(5, cellW * 2), Math.max(5, cellH * 2));
     }
   }
 
@@ -1236,6 +1267,8 @@
             secretWallMap: named.customSecretWallMap || undefined,
             enemySpawns: named.customEnemySpawns || [],
             platformSpawns: named.customPlatformSpawns || [],
+            fireBarSpawns: named.customFireBarSpawns || [],
+            bossSpawn: named.customBossSpawn || null,
             collectibles: named.customCollectibles || []
           }, "複合變數段落 (customMapStrings + customSecretWallMap)"));
           return;
@@ -1246,13 +1279,13 @@
           if (Array.isArray(val) && val.length > 0 && typeof val[0] === "string") {
             const secKey = k.replace(/^MAP_/, "SECRET_");
             const stageIdKey = k.replace(/^MAP_/, "").replace(/_/g, "-");
-            const platforms = named[`LEVEL_PLATFORMS[${stageIdKey}]`] || [];
-            const enemies = named[`LEVEL_ENEMIES[${stageIdKey}]`] || [];
             mapCandidates[`${k} (${val.length}×${val[0].length})`] = {
               mapStrings: val,
               secretWallMap: Array.isArray(named[secKey]) ? named[secKey] : undefined,
-              platformSpawns: platforms,
-              enemySpawns: enemies
+              platformSpawns: named[`LEVEL_PLATFORMS[${stageIdKey}]`] || [],
+              enemySpawns: named[`LEVEL_ENEMIES[${stageIdKey}]`] || [],
+              fireBarSpawns: named[`LEVEL_FIREBARS[${stageIdKey}]`] || [],
+              bossSpawn: named[`LEVEL_BOSS[${stageIdKey}]`] || null
             };
           } else if (val && typeof val === "object" && Array.isArray(val.mapStrings)) {
             mapCandidates[k] = val;
@@ -1283,6 +1316,8 @@
     if (!pendingImport) return;
     pushHistory();
     state = cloneState(pendingImport);
+    if (!Array.isArray(state.fireBarSpawns)) state.fireBarSpawns = [];
+    if (state.bossSpawn === undefined) state.bossSpawn = null;
     ensureSecretGridSync();
     if (pendingArchive) {
       sourceArchive = { ...pendingArchive };
@@ -1313,7 +1348,7 @@
     reader.readAsText(file, "UTF-8");
   });
 
-  // 核心合併引擎：把目前編輯的關卡（含雙圖層 secretWallMap）注入原始 world_maps.js 或 maps_world1.js
+  // 核心合併引擎：把目前編輯的關卡（含雙圖層、平台、火棒、Boss）注入原始主檔
   function buildMergedCompleteFile() {
     ensureSecretGridSync();
     const mapStrings = state.grid.map(row => row.join(""));
@@ -1343,13 +1378,10 @@
     if (sourceArchive.fileType === "world2" && sourceArchive.rawSource) {
       let baseCode = sourceArchive.rawSource;
       const stageId = String(state.config.id).trim();
-
       baseCode = baseCode.replace(/\/\* === EDITOR_OVERRIDE_START:[\s\S]*?=== EDITOR_OVERRIDE_END === \*\/\n?/g, "");
-
       const overrideJson = JSON.stringify(levelPayload, null, 2);
       const secNote = hasSecretTiles ? `，含第一層假牆 ${countSecretTiles()} 格` : "";
 
-      // 子地圖：2-1 地下秘室
       if (stageId === "2-1-sub" || stageId.includes("sub")) {
         const headerBlock =
           `/* === EDITOR_OVERRIDE_START:${stageId} === */\n` +
@@ -1367,7 +1399,6 @@
         };
       }
 
-      // 子地圖：2-4 礦工補給室
       if (stageId === "2-4-room" || stageId.includes("room")) {
         const headerBlock =
           `/* === EDITOR_OVERRIDE_START:${stageId} === */\n` +
@@ -1385,7 +1416,6 @@
         };
       }
 
-      // 主關卡 2-1 ~ 2-5
       const lvlMatch = stageId.match(/^2-(\d+)$/);
       const lvlNum = lvlMatch ? Number(lvlMatch[1]) : 1;
       const safeVar = `__EDITOR_LEVEL_2_${lvlNum}`;
@@ -1438,8 +1468,11 @@
         }
 
         const stageKey = String(state.config.id).trim();
+        const escapedKey = stageKey.replace("-", "\\-");
+
+        // 寫回移動平台 LEVEL_PLATFORMS["1-X"]
         const platStr = JSON.stringify(state.platformSpawns, null, 2);
-        const platRegex = new RegExp(`(LEVEL_PLATFORMS\\s*\\[\\s*["']${stageKey.replace("-", "\\-")}["']\\s*\\]\\s*=\\s*)\\[`);
+        const platRegex = new RegExp(`(LEVEL_PLATFORMS\\s*\\[\\s*["']${escapedKey}["']\\s*\\]\\s*=\\s*)\\[`);
         const pm = platRegex.exec(merged);
         if (pm) {
           const pOpenIdx = pm.index + pm[0].length - 1;
@@ -1450,10 +1483,39 @@
           merged += `\nLEVEL_PLATFORMS["${stageKey}"] = ${platStr};\n`;
         }
 
+        // 寫回旋轉火棒 LEVEL_FIREBARS["1-X"]
+        const fbList = state.fireBarSpawns || [];
+        const fbStr = JSON.stringify(fbList, null, 2);
+        const fbRegex = new RegExp(`(LEVEL_FIREBARS\\s*\\[\\s*["']${escapedKey}["']\\s*\\]\\s*=\\s*)\\[`);
+        const fbm = fbRegex.exec(merged);
+        if (fbm) {
+          const fOpenIdx = fbm.index + fbm[0].length - 1;
+          const oldFbBlock = extractBalancedBlock(merged, fOpenIdx, "[", "]");
+          merged = merged.slice(0, fOpenIdx) + fbStr + merged.slice(fOpenIdx + oldFbBlock.length);
+        } else if (fbList.length > 0) {
+          if (!/\bLEVEL_FIREBARS\b/.test(merged)) merged += `\n\nlet LEVEL_FIREBARS = {};`;
+          merged += `\nLEVEL_FIREBARS["${stageKey}"] = ${fbStr};\n`;
+        }
+
+        // 寫回 Boss 生成點 LEVEL_BOSS["1-X"]
+        if (state.bossSpawn) {
+          const bossStr = JSON.stringify(state.bossSpawn, null, 2);
+          const bossRegex = new RegExp(`(LEVEL_BOSS\\s*\\[\\s*["']${escapedKey}["']\\s*\\]\\s*=\\s*)\\{`);
+          const bm = bossRegex.exec(merged);
+          if (bm) {
+            const bOpenIdx = bm.index + bm[0].length - 1;
+            const oldBossBlock = extractBalancedBlock(merged, bOpenIdx, "{", "}");
+            merged = merged.slice(0, bOpenIdx) + bossStr + merged.slice(bOpenIdx + oldBossBlock.length);
+          } else {
+            if (!/\bLEVEL_BOSS\b/.test(merged)) merged += `\n\nlet LEVEL_BOSS = {};`;
+            merged += `\nLEVEL_BOSS["${stageKey}"] = ${bossStr};\n`;
+          }
+        }
+
         return {
           ok: true,
           downloadName: sourceArchive.fileName || "maps_world1.js",
-          message: `✔ 已在完整 ${sourceArchive.fileName} 中精準替換 ${varName}${hasSecretTiles ? ` 與 ${secVarName}` : ""}（${rowsCount} 列 × ${state.config.totalCols} 欄，含移動平台 ${state.platformSpawns.length} 座），可直接下載並覆蓋舊檔！`,
+          message: `✔ 已在完整 ${sourceArchive.fileName} 中精準替換 ${varName}${hasSecretTiles ? ` 與 ${secVarName}` : ""}（平台 ${state.platformSpawns.length} 座、火棒 ${fbList.length} 支${state.bossSpawn ? "、含 Boss" : ""}），可直接下載並覆蓋舊檔！`,
           code: merged
         };
       }
@@ -1808,6 +1870,33 @@
       }
     }
 
+    if (ui.selectedEntity?.kind === "boss" && state.bossSpawn) {
+      const b = state.bossSpawn;
+      const by = RULER_TOP + b.row * cell - cell * 0.5;
+      const minHandleX = RULER_LEFT + b.minCol * cell;
+      const maxHandleX = RULER_LEFT + (b.maxCol + 1) * cell;
+      if (Math.hypot(mx - minHandleX, my - by) <= 12) return { kind: "boss", index: 0, handle: "minCol" };
+      if (Math.hypot(mx - maxHandleX, my - by) <= 12) return { kind: "boss", index: 0, handle: "maxCol" };
+    }
+
+    if (state.bossSpawn) {
+      const b = state.bossSpawn;
+      const bx = RULER_LEFT + b.col * cell;
+      const by = RULER_TOP + (b.row - 2) * cell;
+      if (mx >= bx - cell * 0.5 && mx <= bx + cell * 1.5 && my >= by && my <= by + cell * 2 + 6) {
+        return { kind: "boss", index: 0, handle: "body" };
+      }
+    }
+
+    for (let i = (state.fireBarSpawns || []).length - 1; i >= 0; i--) {
+      const fb = state.fireBarSpawns[i];
+      const fbx = RULER_LEFT + (fb.cx / TILE_PX) * cell;
+      const fby = RULER_TOP + (fb.cy / TILE_PX) * cell;
+      if (Math.hypot(mx - fbx, my - fby) <= Math.max(14, cell * 0.5)) {
+        return { kind: "firebar", index: i, handle: "body" };
+      }
+    }
+
     const sx = RULER_LEFT + state.config.spawnCol * cell;
     const sy = RULER_TOP + state.config.spawnRow * cell;
     if (mx >= sx - 6 && mx <= sx + cell + 6 && my >= sy - 6 && my <= sy + cell + 6) {
@@ -1845,10 +1934,12 @@
     const title = document.getElementById("inspTitle");
     const content = document.getElementById("inspContent");
     const footer = document.getElementById("inspFooterActions");
+    const dupBtn = document.getElementById("btnDuplicateEntity");
     const sel = ui.selectedEntity;
     if (!sel) { closeInspector(); return; }
     panel.classList.add("open");
     footer.style.display = sel.kind === "spawn" ? "none" : "flex";
+    dupBtn.style.display = sel.kind === "boss" ? "none" : "inline-block";
 
     if (sel.kind === "spawn") {
       const rows = getRows();
@@ -1880,6 +1971,83 @@
         state.config.spawnRow = Math.max(3, getRows() - 11);
         syncMetaInputs(); openInspector(); onMapChanged();
       };
+    } else if (sel.kind === "firebar") {
+      const fb = state.fireBarSpawns[sel.index];
+      if (!fb) { closeInspector(); return; }
+      const colC = +((fb.cx - 20) / TILE_PX).toFixed(2);
+      const rowR = +((fb.cy - 20) / TILE_PX).toFixed(2);
+      title.textContent = `🔥 旋轉火棒 #${sel.index + 1}`;
+      content.innerHTML = `
+        <div class="insp-card">
+          <div class="insp-card-title">軸心座標 (格心位置)</div>
+          <div class="field-grid">
+            <div class="field-row"><label>欄 (Col) <span>${fb.cx}px</span></label><input type="number" id="inspFbCol" step="0.5" value="${colC}" /></div>
+            <div class="field-row"><label>列 (Row) <span>${fb.cy}px</span></label><input type="number" id="inspFbRow" step="0.5" value="${rowR}" /></div>
+          </div>
+        </div>
+        <div class="insp-card">
+          <div class="insp-card-title">火球長度與旋轉速度</div>
+          <div class="field-grid">
+            <div class="field-row"><label>火球顆數 (count)</label><input type="number" id="inspFbCount" min="1" max="15" value="${fb.count}" /></div>
+            <div class="field-row"><label>間距 px (spacing)</label><input type="number" id="inspFbSpacing" min="10" max="40" value="${fb.spacing}" /></div>
+          </div>
+          <div class="field-grid">
+            <div class="field-row">
+              <label>角速度 (負值逆時針)</label>
+              <div style="display:flex; gap:4px;">
+                <input type="number" id="inspFbSpeed" step="0.005" value="${fb.speed}" style="width:100%;" />
+                <button id="btnFlipFbSpeed" title="反轉旋轉方向">⇄</button>
+              </div>
+            </div>
+            <div class="field-row"><label>初始角度 (弧度)</label><input type="number" id="inspFbAngle" step="0.2" value="${fb.angle}" /></div>
+          </div>
+        </div>
+        <div class="hint-box">操作提示：可直接拖曳火棒中心移動位置，匯出時會自動寫入 <code>LEVEL_FIREBARS["${state.config.id}"]</code>！</div>
+      `;
+      document.getElementById("inspFbCol").onchange = e => { pushHistory(); fb.cx = Math.round(Number(e.target.value) * TILE_PX + 20); openInspector(); onMapChanged(); };
+      document.getElementById("inspFbRow").onchange = e => { pushHistory(); fb.cy = Math.round(Number(e.target.value) * TILE_PX + 20); openInspector(); onMapChanged(); };
+      document.getElementById("inspFbCount").onchange = e => { pushHistory(); fb.count = Math.max(1, Math.min(20, Number(e.target.value) || 6)); openInspector(); onMapChanged(); };
+      document.getElementById("inspFbSpacing").onchange = e => { pushHistory(); fb.spacing = Math.max(8, Number(e.target.value) || 20); openInspector(); onMapChanged(); };
+      document.getElementById("inspFbSpeed").onchange = e => { pushHistory(); fb.speed = Number(e.target.value); openInspector(); onMapChanged(); };
+      document.getElementById("btnFlipFbSpeed").onclick = () => { pushHistory(); fb.speed = +(-fb.speed).toFixed(4); openInspector(); onMapChanged(); };
+      document.getElementById("inspFbAngle").onchange = e => { pushHistory(); fb.angle = Number(e.target.value) || 0; openInspector(); onMapChanged(); };
+    } else if (sel.kind === "boss") {
+      const b = state.bossSpawn;
+      if (!b) { closeInspector(); return; }
+      title.textContent = `🐉 魔王 Boss 生成屬性`;
+      content.innerHTML = `
+        <div class="insp-card">
+          <div class="insp-card-title">出生位置 (Row 填橋面那一列)</div>
+          <div class="field-grid">
+            <div class="field-row"><label>初始欄 (col)</label><input type="number" id="inspBossCol" value="${b.col}" min="0" max="${state.config.totalCols - 1}" /></div>
+            <div class="field-row"><label>橋面列 (row)</label><input type="number" id="inspBossRow" value="${b.row}" min="0" max="${getRows() - 1}" /></div>
+          </div>
+        </div>
+        <div class="insp-card">
+          <div class="insp-card-title">左右巡邏邊界與數值 (可拖曳畫布紅點)</div>
+          <div class="field-grid">
+            <div class="field-row"><label>左邊界欄 (minCol)</label><input type="number" id="inspBossMinCol" value="${b.minCol}" min="0" max="${state.config.totalCols - 1}" /></div>
+            <div class="field-row"><label>右邊界欄 (maxCol)</label><input type="number" id="inspBossMaxCol" value="${b.maxCol}" min="0" max="${state.config.totalCols - 1}" /></div>
+          </div>
+          <div class="field-grid">
+            <div class="field-row"><label>魔王血量 (hp)</label><input type="number" id="inspBossHp" value="${b.hp}" min="1" max="100" /></div>
+            <div class="field-row"><label>移動速度 (vx)</label><input type="number" id="inspBossVx" step="0.2" value="${b.vx}" /></div>
+          </div>
+        </div>
+        <div class="hint-box">操作提示：<b>Row</b> 請對齊橋面方塊 <code>'D'</code> 的那一列（例如 1-4 第 19 列），Boss 就會精準踩在橋面上並噴出對齊高度的火球！</div>
+      `;
+      document.getElementById("inspBossCol").onchange = e => {
+        pushHistory();
+        const nc = Math.max(0, Math.min(state.config.totalCols - 1, Number(e.target.value) || 0));
+        const diff = nc - b.col;
+        b.col = nc; b.minCol = Math.max(0, b.minCol + diff); b.maxCol = Math.min(state.config.totalCols - 1, b.maxCol + diff);
+        openInspector(); onMapChanged();
+      };
+      document.getElementById("inspBossRow").onchange = e => { pushHistory(); b.row = Math.max(0, Math.min(getRows() - 1, Number(e.target.value) || 0)); openInspector(); onMapChanged(); };
+      document.getElementById("inspBossMinCol").onchange = e => { pushHistory(); b.minCol = Math.min(b.maxCol, Math.max(0, Number(e.target.value) || 0)); openInspector(); onMapChanged(); };
+      document.getElementById("inspBossMaxCol").onchange = e => { pushHistory(); b.maxCol = Math.max(b.minCol, Math.min(state.config.totalCols - 1, Number(e.target.value) || 0)); openInspector(); onMapChanged(); };
+      document.getElementById("inspBossHp").onchange = e => { pushHistory(); b.hp = Math.max(1, Number(e.target.value) || 12); openInspector(); onMapChanged(); };
+      document.getElementById("inspBossVx").onchange = e => { pushHistory(); b.vx = Number(e.target.value) || -1.6; openInspector(); onMapChanged(); };
     } else if (sel.kind === "enemy") {
       const en = state.enemySpawns[sel.index];
       if (!en) { closeInspector(); return; }
@@ -1995,13 +2163,17 @@
 
   document.getElementById("btnDuplicateEntity").addEventListener("click", () => {
     const sel = ui.selectedEntity;
-    if (!sel || sel.kind === "spawn") return;
+    if (!sel || sel.kind === "spawn" || sel.kind === "boss") return;
     pushHistory();
     const maxCols = state.config.totalCols;
     if (sel.kind === "enemy") {
       const src = state.enemySpawns[sel.index];
       state.enemySpawns.push({ type: src.type, col: Math.min(maxCols - 1, src.col + 2), row: src.row });
       ui.selectedEntity = { kind: "enemy", index: state.enemySpawns.length - 1 };
+    } else if (sel.kind === "firebar") {
+      const src = state.fireBarSpawns[sel.index];
+      state.fireBarSpawns.push({ ...src, cx: Math.min((maxCols - 1) * TILE_PX + 20, src.cx + 3 * TILE_PX) });
+      ui.selectedEntity = { kind: "firebar", index: state.fireBarSpawns.length - 1 };
     } else if (sel.kind === "platform") {
       const src = state.platformSpawns[sel.index];
       const shift = 4 * TILE_PX;
@@ -2020,6 +2192,20 @@
       ui.selectedEntity = { kind: "collectible", index: state.collectibles.length - 1 };
     }
     openInspector();
+    onMapChanged();
+  });
+
+  document.getElementById("btnDeleteEntity").addEventListener("click", () => {
+    const sel = ui.selectedEntity;
+    if (!sel || sel.kind === "spawn") return;
+    pushHistory();
+    if (sel.kind === "enemy") state.enemySpawns.splice(sel.index, 1);
+    else if (sel.kind === "firebar") state.fireBarSpawns.splice(sel.index, 1);
+    else if (sel.kind === "boss") state.bossSpawn = null;
+    else if (sel.kind === "platform") state.platformSpawns.splice(sel.index, 1);
+    else if (sel.kind === "collectible") state.collectibles.splice(sel.index, 1);
+    ui.selectedEntity = null;
+    closeInspector();
     onMapChanged();
   });
 
@@ -2535,6 +2721,79 @@
       ctx.strokeStyle = isSel ? "#ffd166" : "#fff"; ctx.lineWidth = 2; ctx.stroke();
     });
 
+    // 繪製旋轉火棒預覽
+    (state.fireBarSpawns || []).forEach((fb, idx) => {
+      const fbx = RULER_LEFT + (fb.cx / TILE_PX) * cell;
+      const fby = RULER_TOP + (fb.cy / TILE_PX) * cell;
+      const isSel = (ui.selectedEntity?.kind === "firebar" && ui.selectedEntity.index === idx);
+      const isHov = (ui.hoveredEntity?.kind === "firebar" && ui.hoveredEntity.index === idx);
+      ctx.save();
+      ctx.fillStyle = "#555555";
+      ctx.strokeStyle = isSel ? "#ffd166" : (isHov ? "#4cc9f0" : "#ffffff");
+      ctx.lineWidth = (isSel || isHov) ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.arc(fbx, fby, Math.max(6, cell * 0.24), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const count = fb.count || 6;
+      const spacing = (fb.spacing || 20) * z;
+      const ang = fb.angle || 0;
+      for (let i = 1; i <= count; i++) {
+        const fx = fbx + Math.cos(ang) * (i * spacing);
+        const fy = fby + Math.sin(ang) * (i * spacing);
+        ctx.fillStyle = "#FF4500";
+        ctx.beginPath();
+        ctx.arc(fx, fy, Math.max(4, 8 * z), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#FFD700";
+        ctx.beginPath();
+        ctx.arc(fx, fy, Math.max(2, 4 * z), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+
+    // 繪製魔王 Boss 生成點與巡邏範圍預覽
+    if (state.bossSpawn) {
+      const b = state.bossSpawn;
+      const bx = RULER_LEFT + b.col * cell;
+      const by = RULER_TOP + (b.row - 2) * cell;
+      const minHandleX = RULER_LEFT + b.minCol * cell;
+      const maxHandleX = RULER_LEFT + (b.maxCol + 1) * cell;
+      const patrolY = RULER_TOP + b.row * cell - cell * 0.5;
+      const isSel = ui.selectedEntity?.kind === "boss";
+      const isHov = ui.hoveredEntity?.kind === "boss";
+
+      ctx.save();
+      ctx.strokeStyle = isSel ? "#ffd166" : "rgba(239, 68, 68, 0.85)";
+      ctx.lineWidth = isSel ? 2.2 : 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(minHandleX, by, maxHandleX - minHandleX, cell * 2);
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#15803d";
+      ctx.fillRect(bx - cell * 0.2, by + 2, cell * 1.4, cell * 2 - 4);
+      ctx.fillStyle = "#d97706";
+      ctx.fillRect(bx - cell * 0.1, by + cell * 0.5, cell * 1.1, cell * 1.2);
+      ctx.strokeStyle = isSel ? "#ffd166" : (isHov ? "#4cc9f0" : "#ffffff");
+      ctx.lineWidth = (isSel || isHov) ? 2.5 : 1.5;
+      ctx.strokeRect(bx - cell * 0.2, by + 2, cell * 1.4, cell * 2 - 4);
+
+      ctx.fillStyle = "#fecaca";
+      ctx.font = `bold ${Math.max(9, Math.floor(cell * 0.28))}px sans-serif`;
+      ctx.fillText(`BOSS (${b.col},${b.row})`, bx + cell * 0.5, by - 7);
+
+      if (isSel) {
+        [minHandleX, maxHandleX].forEach(hx => {
+          ctx.fillStyle = "#ef4444";
+          ctx.beginPath(); ctx.arc(hx, patrolY, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.stroke();
+        });
+      }
+      ctx.restore();
+    }
+
     // 繪製玩家起點 (SPAWN) 標記
     if (state.config.spawnCol >= 0 && state.config.spawnCol < cols && state.config.spawnRow >= 0 && state.config.spawnRow < rows) {
       const sx = RULER_LEFT + state.config.spawnCol * cell;
@@ -2654,6 +2913,10 @@
     state.grid[row][col] = " ";
     state.enemySpawns = state.enemySpawns.filter(e => !(e.col === col && e.row === row));
     state.collectibles = state.collectibles.filter(c => !(c.col === col && c.row === row));
+    state.fireBarSpawns = (state.fireBarSpawns || []).filter(fb => !(Math.floor(fb.cx / TILE_PX) === col && Math.floor(fb.cy / TILE_PX) === row));
+    if (state.bossSpawn && state.bossSpawn.col === col && (state.bossSpawn.row === row || state.bossSpawn.row - 1 === row)) {
+      state.bossSpawn = null;
+    }
     state.platformSpawns = state.platformSpawns.filter(pl => {
       const c1 = Math.floor(pl.x / TILE_PX);
       const c2 = Math.ceil((pl.x + pl.w) / TILE_PX) - 1;
@@ -2678,6 +2941,29 @@
       state.config.spawnRow = row;
       syncMetaInputs();
       ui.selectedEntity = { kind: "spawn", index: 0 };
+      openInspector();
+    } else if (item.kind === "firebar") {
+      if (!Array.isArray(state.fireBarSpawns)) state.fireBarSpawns = [];
+      state.fireBarSpawns.push({
+        cx: col * TILE_PX + 20,
+        cy: row * TILE_PX + 20,
+        angle: 0,
+        speed: 0.032,
+        count: 6,
+        spacing: 20
+      });
+      ui.selectedEntity = { kind: "firebar", index: state.fireBarSpawns.length - 1 };
+      openInspector();
+    } else if (item.kind === "boss") {
+      state.bossSpawn = {
+        col: col,
+        row: row,
+        minCol: Math.max(0, col - 12),
+        maxCol: Math.min(state.config.totalCols - 1, col + 5),
+        hp: 12,
+        vx: -1.6
+      };
+      ui.selectedEntity = { kind: "boss", index: 0 };
       openInspector();
     } else if (item.kind === "enemy") {
       state.enemySpawns = state.enemySpawns.filter(e => !(e.col === col && e.row === row));
@@ -2823,6 +3109,20 @@
         state.config.spawnCol = col;
         state.config.spawnRow = row;
         syncMetaInputs();
+      } else if (sel.kind === "firebar") {
+        state.fireBarSpawns[sel.index].cx = col * TILE_PX + 20;
+        state.fireBarSpawns[sel.index].cy = row * TILE_PX + 20;
+      } else if (sel.kind === "boss" && state.bossSpawn) {
+        const b = state.bossSpawn;
+        if (ui.dragMode === "minCol") b.minCol = Math.min(b.maxCol, col);
+        else if (ui.dragMode === "maxCol") b.maxCol = Math.max(b.minCol, col);
+        else {
+          const diff = col - b.col;
+          b.col = col;
+          b.minCol = Math.max(0, b.minCol + diff);
+          b.maxCol = Math.min(state.config.totalCols - 1, b.maxCol + diff);
+          b.row = row;
+        }
       } else if (sel.kind === "enemy") {
         state.enemySpawns[sel.index].col = col;
         state.enemySpawns[sel.index].row = row;
