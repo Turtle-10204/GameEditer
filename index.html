@@ -949,11 +949,16 @@
     const badMatch = rawText.match(forbidden);
     if (badMatch) throw new Error(`安全攔截：程式碼中包含禁止的環境呼叫 '${badMatch[1]}'`);
 
+    const safeRawText = rawText.replace(
+      /if\s*\(\s*typeof\s+WORLD2_LEVEL_CONFIGS\s*!==\s*["']undefined["'][\s\S]*?Object\.assign\s*\(\s*WORLD2_LEVEL_CONFIGS\[[^\]]+\][^;]+;\s*\}/g,
+      ""
+    );
+
     const sandboxRunner = new Function(
       "window", "document", "globalThis", "self", "fetch", "XMLHttpRequest",
       "localStorage", "sessionStorage", "alert", "confirm", "prompt", "TILE_SIZE",
       `"use strict";
-      ${rawText}
+      ${safeRawText}
       const out = {};
       if (typeof WORLD2_LEVEL_CONFIGS !== "undefined" && typeof buildWorld2Level === "function") {
         for (let lvl = 1; lvl <= 5; lvl++) {
@@ -1374,11 +1379,19 @@
     if (state.collectibles.length > 0) levelPayload.collectibles = state.collectibles;
     if (Object.keys(state.extraFields).length > 0) levelPayload.extraFields = state.extraFields;
 
-    // 情況 A：已連結原始 world_maps.js
+    // 情況 A：已連結原始 world_maps.js（依關卡 ID 獨立保留各關與密室的覆蓋區塊）
     if (sourceArchive.fileType === "world2" && sourceArchive.rawSource) {
       let baseCode = sourceArchive.rawSource;
       const stageId = String(state.config.id).trim();
-      baseCode = baseCode.replace(/\/\* === EDITOR_OVERRIDE_START:[\s\S]*?=== EDITOR_OVERRIDE_END === \*\/\n?/g, "");
+      const escapedStageId = stageId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      // 只移除「當前正在匯出的同一關卡」舊覆蓋區塊，完整保留其他關卡（如 2-1 主地圖與 2-1-sub 並存）
+      const sameStageBlockRegex = new RegExp(
+        `\\/\\* === EDITOR_OVERRIDE_START:${escapedStageId} === \\*\\/[\\s\\S]*?=== EDITOR_OVERRIDE_END:${escapedStageId} === \\*\\/\\n?|` +
+        `\\/\\* === EDITOR_OVERRIDE_START:${escapedStageId} === \\*\\/[\\s\\S]*?=== EDITOR_OVERRIDE_END === \\*\\/\\n?`,
+        "g"
+      );
+      baseCode = baseCode.replace(sameStageBlockRegex, "");
+
       const overrideJson = JSON.stringify(levelPayload, null, 2);
       const secNote = hasSecretTiles ? `，含第一層假牆 ${countSecretTiles()} 格` : "";
 
@@ -1386,15 +1399,18 @@
         const headerBlock =
           `/* === EDITOR_OVERRIDE_START:${stageId} === */\n` +
           `const __EDITOR_CUSTOM_SUB_2_1 = ${overrideJson};\n` +
-          `/* === EDITOR_OVERRIDE_END === */\n\n`;
-        const patched = baseCode.replace(
-          /function\s+buildWorld2SubSecretMap\s*\([^)]*\)\s*\{/,
-          match => `${match}\n  if (typeof __EDITOR_CUSTOM_SUB_2_1 !== "undefined") return __EDITOR_CUSTOM_SUB_2_1;`
-        );
+          `/* === EDITOR_OVERRIDE_END:${stageId} === */\n\n`;
+        let patched = baseCode;
+        if (!patched.includes("__EDITOR_CUSTOM_SUB_2_1")) {
+          patched = patched.replace(
+            /function\s+buildWorld2SubSecretMap\s*\([^)]*\)\s*\{/,
+            match => `${match}\n  if (typeof __EDITOR_CUSTOM_SUB_2_1 !== "undefined") return __EDITOR_CUSTOM_SUB_2_1;`
+          );
+        }
         return {
           ok: true,
           downloadName: sourceArchive.fileName || "world_maps.js",
-          message: `✔ 已將編輯後的「${stageId} ${state.config.name}」（${rowsCount}×${state.config.totalCols}，起點 (${cfgOut.spawnCol},${cfgOut.spawnRow})${secNote}）無損合併進完整 ${sourceArchive.fileName}，可直接下載並覆蓋舊檔！`,
+          message: `✔ 已將編輯後的「${stageId} ${state.config.name}」（${rowsCount}×${state.config.totalCols}，起點 (${cfgOut.spawnCol},${cfgOut.spawnRow})${secNote}）無損合併進完整 ${sourceArchive.fileName}（2-1 主地圖與其他關卡 100% 保留），可直接下載並覆蓋舊檔！`,
           code: headerBlock + patched
         };
       }
@@ -1403,11 +1419,14 @@
         const headerBlock =
           `/* === EDITOR_OVERRIDE_START:${stageId} === */\n` +
           `const __EDITOR_CUSTOM_ROOM_2_4 = ${overrideJson};\n` +
-          `/* === EDITOR_OVERRIDE_END === */\n\n`;
-        const patched = baseCode.replace(
-          /function\s+buildWorld2MinerSupplyRoom\s*\([^)]*\)\s*\{/,
-          match => `${match}\n  if (typeof __EDITOR_CUSTOM_ROOM_2_4 !== "undefined") return __EDITOR_CUSTOM_ROOM_2_4;`
-        );
+          `/* === EDITOR_OVERRIDE_END:${stageId} === */\n\n`;
+        let patched = baseCode;
+        if (!patched.includes("__EDITOR_CUSTOM_ROOM_2_4")) {
+          patched = patched.replace(
+            /function\s+buildWorld2MinerSupplyRoom\s*\([^)]*\)\s*\{/,
+            match => `${match}\n  if (typeof __EDITOR_CUSTOM_ROOM_2_4 !== "undefined") return __EDITOR_CUSTOM_ROOM_2_4;`
+          );
+        }
         return {
           ok: true,
           downloadName: sourceArchive.fileName || "world_maps.js",
@@ -1423,20 +1442,24 @@
       const headerBlock =
         `/* === EDITOR_OVERRIDE_START:2-${lvlNum} === */\n` +
         `const ${safeVar} = ${overrideJson};\n` +
-        `if (typeof WORLD2_LEVEL_CONFIGS !== "undefined" && WORLD2_LEVEL_CONFIGS[${lvlNum}]) {\n` +
-        `  Object.assign(WORLD2_LEVEL_CONFIGS[${lvlNum}], ${safeVar}.config);\n` +
-        `}\n` +
-        `/* === EDITOR_OVERRIDE_END === */\n\n`;
+        `/* === EDITOR_OVERRIDE_END:2-${lvlNum} === */\n\n`;
 
-      const patched = baseCode.replace(
-        /function\s+buildWorld2Level\s*\(\s*([A-Za-z0-9_$]+)\s*\)\s*\{/,
-        (match, paramName) => `${match}\n  if (Number(${paramName}) === ${lvlNum} && typeof ${safeVar} !== "undefined") return ${safeVar};`
-      );
+      let patched = baseCode;
+      if (!patched.includes(safeVar)) {
+        patched = patched.replace(
+          /function\s+buildWorld2Level\s*\(\s*([A-Za-z0-9_$]+)\s*\)\s*\{/,
+          (match, paramName) =>
+            `if (typeof WORLD2_LEVEL_CONFIGS !== "undefined" && WORLD2_LEVEL_CONFIGS[${lvlNum}]) {\n` +
+            `  Object.assign(WORLD2_LEVEL_CONFIGS[${lvlNum}], ${safeVar}.config);\n` +
+            `}\n\n` +
+            `${match}\n  if (Number(${paramName}) === ${lvlNum} && typeof ${safeVar} !== "undefined") return ${safeVar};`
+        );
+      }
 
       return {
         ok: true,
         downloadName: sourceArchive.fileName || "world_maps.js",
-        message: `✔ 已將編輯後的「2-${lvlNum} ${state.config.name}」（${rowsCount}×${state.config.totalCols}，起點 (${cfgOut.spawnCol},${cfgOut.spawnRow})${secNote}）無損合併進完整 ${sourceArchive.fileName}（其餘關卡 100% 保留），可直接下載並覆蓋舊檔！`,
+        message: `✔ 已將編輯後的「2-${lvlNum} ${state.config.name}」（${rowsCount}×${state.config.totalCols}，起點 (${cfgOut.spawnCol},${cfgOut.spawnRow})${secNote}）無損合併進完整 ${sourceArchive.fileName}（其餘關卡與密室 100% 保留），可直接下載並覆蓋舊檔！`,
         code: headerBlock + patched
       };
     }
